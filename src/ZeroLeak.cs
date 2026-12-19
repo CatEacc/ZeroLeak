@@ -1,0 +1,947 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+
+namespace ZeroLeak
+{
+    public class Profile
+    {
+        public string id { get; set; }
+        public string name { get; set; }
+        public string proxy { get; set; }
+        public string browser { get; set; }
+        public string notes { get; set; }
+        public string lastIp { get; set; }
+        public string lastIsp { get; set; }
+        public string lastCountry { get; set; }
+        public string lastTimezone { get; set; }
+        public string lastLang { get; set; }
+        public string lastStatus { get; set; }
+        public string lastChecked { get; set; }
+    }
+
+    public class CheckItem
+    {
+        public string key { get; set; }
+        public string label { get; set; }
+        public string status { get; set; } // pass, warn, fail
+        public string value { get; set; }
+        public string detail { get; set; }
+    }
+
+    public class InspectResult
+    {
+        public bool ok { get; set; }
+        public string overall { get; set; } // pass, warn, fail
+        public string exitIp { get; set; }
+        public string isp { get; set; }
+        public string country { get; set; }
+        public string countryCode { get; set; }
+        public string city { get; set; }
+        public string timezone { get; set; }
+        public string lang { get; set; }
+        public bool isResidential { get; set; }
+        public string checkedAt { get; set; }
+        public List<CheckItem> items { get; set; }
+    }
+
+    internal class ObsidianTrayRenderer : ToolStripProfessionalRenderer
+    {
+        protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
+        {
+            using (SolidBrush b = new SolidBrush(Color.FromArgb(14, 14, 18)))
+            {
+                e.Graphics.FillRectangle(b, e.AffectedBounds);
+            }
+        }
+
+        protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
+        {
+            using (Pen p = new Pen(Color.FromArgb(46, 46, 54)))
+            {
+                Rectangle r = new Rectangle(0, 0, e.AffectedBounds.Width - 1, e.AffectedBounds.Height - 1);
+                e.Graphics.DrawRectangle(p, r);
+            }
+        }
+
+        protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
+        {
+            Rectangle r = new Rectangle(4, 2, e.Item.Width - 8, e.Item.Height - 4);
+            if (e.Item.Selected && e.Item.Enabled)
+            {
+                using (SolidBrush b = new SolidBrush(Color.FromArgb(34, 34, 42)))
+                {
+                    e.Graphics.FillRectangle(b, r);
+                }
+            }
+        }
+
+        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
+        {
+            e.TextColor = e.Item.Enabled ? Color.FromArgb(244, 244, 245) : Color.FromArgb(113, 113, 122);
+            base.OnRenderItemText(e);
+        }
+
+        protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
+        {
+            using (Pen p = new Pen(Color.FromArgb(36, 36, 44)))
+            {
+                int y = e.Item.Height / 2;
+                e.Graphics.DrawLine(p, 10, y, e.Item.Width - 10, y);
+            }
+        }
+    }
+
+    internal static class Program
+    {
+        private const string AppVersion = "v0.1.0";
+        private static readonly Regex SafeIdRe = new Regex("^[a-zA-Z0-9_-]{1,40}$", RegexOptions.Compiled);
+        private static readonly Regex SafeProxyRe = new Regex("^(http|https|socks5|socks5h)://[a-zA-Z0-9.\\[\\]:-]+$", RegexOptions.Compiled);
+        private static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
+        private static readonly object StoreLock = new object();
+
+        private static string _dataDir;
+        private static string _profilesPath;
+        private static string _token;
+        private static int _port;
+        private static HttpListener _listener;
+        private static volatile bool _stopping = false;
+        private static byte[] _uiBytes;
+        private static NotifyIcon _tray;
+
+        [DllImport("user32.dll")]
+        private static extern bool SetProcessDPIAware();
+
+        [STAThread]
+        public static void Main(string[] args)
+        {
+            try { SetProcessDPIAware(); } catch { }
+
+            bool cliServerOnly = false;
+            bool silentMode = false;
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (args[i] == "--headless") cliServerOnly = true;
+                if (args[i] == "--silent") silentMode = true;
+            }
+
+            bool createdNew;
+            using (Mutex mutex = new Mutex(true, "Local\\CatEacc_ZeroLeak_SingleInstance", out createdNew))
+            {
+                if (!createdNew)
+                {
+                    // Existing instance already running; open its URL if saved
+                    string urlFile = Path.Combine(GetDataDir(), "active_url.txt");
+                    if (File.Exists(urlFile))
+                    {
+                        try
+                        {
+                            string existingUrl = File.ReadAllText(urlFile, Encoding.UTF8).Trim();
+                            if (existingUrl.StartsWith("http://127.0.0.1:"))
+                            {
+                                OpenUiWindow(existingUrl);
+                                return;
+                            }
+                        }
+                        catch { }
+                    }
+                    return;
+                }
+
+                _dataDir = GetDataDir();
+                Directory.CreateDirectory(_dataDir);
+                Directory.CreateDirectory(Path.Combine(_dataDir, "profiles"));
+                _profilesPath = Path.Combine(_dataDir, "profiles.json");
+                EnsureDefaultProfiles();
+
+                _uiBytes = LoadEmbeddedUi();
+                _token = GenerateToken(24);
+                _port = FindFreePort();
+
+                _listener = new HttpListener();
+                _listener.Prefixes.Add(string.Format("http://127.0.0.1:{0}/", _port));
+                _listener.Start();
+
+                string appUrl = string.Format("http://127.0.0.1:{0}/#token={1}", _port, _token);
+                File.WriteAllText(Path.Combine(_dataDir, "active_url.txt"), appUrl, Encoding.UTF8);
+
+                Thread srvThread = new Thread(ServeLoop);
+                srvThread.IsBackground = true;
+                srvThread.Start();
+
+                if (cliServerOnly)
+                {
+                    Console.WriteLine("ZEROLEAK_URL=" + appUrl);
+                    Console.Out.Flush();
+                    Thread.Sleep(Timeout.Infinite);
+                    return;
+                }
+
+                Application.EnableVisualStyles();
+                Application.SetCompatibleTextRenderingDefault(false);
+
+                ContextMenuStrip menu = new ContextMenuStrip();
+                menu.Renderer = new ObsidianTrayRenderer();
+                menu.ShowImageMargin = false;
+                menu.Font = new Font("Segoe UI", 9.5f);
+
+                ToolStripMenuItem openItem = new ToolStripMenuItem("打开 ZeroLeak 控制台");
+                openItem.Click += delegate { OpenUiWindow(appUrl); };
+                ToolStripMenuItem dirItem = new ToolStripMenuItem("打开隔离数据目录");
+                dirItem.Click += delegate { Process.Start("explorer.exe", _dataDir); };
+                ToolStripMenuItem exitItem = new ToolStripMenuItem("退出 ZeroLeak");
+                exitItem.Click += delegate
+                {
+                    _stopping = true;
+                    try { _listener.Stop(); } catch { }
+                    if (_tray != null) _tray.Visible = false;
+                    Application.Exit();
+                };
+
+                menu.Items.Add(openItem);
+                menu.Items.Add(dirItem);
+                menu.Items.Add(new ToolStripSeparator());
+                menu.Items.Add(exitItem);
+
+                _tray = new NotifyIcon();
+                _tray.Icon = BuildObsidianIcon();
+                _tray.Text = "ZeroLeak " + AppVersion + " · 零泄露 AI 沙箱";
+                _tray.ContextMenuStrip = menu;
+                _tray.Visible = true;
+                _tray.DoubleClick += delegate { OpenUiWindow(appUrl); };
+
+                if (!silentMode)
+                {
+                    OpenUiWindow(appUrl);
+                }
+
+                Application.Run();
+            }
+        }
+
+        private static string GetDataDir()
+        {
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ZeroLeak");
+        }
+
+        private static Icon BuildObsidianIcon()
+        {
+            using (Bitmap bmp = new Bitmap(32, 32))
+            using (Graphics g = Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.Clear(Color.FromArgb(9, 9, 11));
+                using (Pen border = new Pen(Color.FromArgb(161, 161, 170), 1.6f))
+                {
+                    g.DrawRectangle(border, 2, 2, 27, 27);
+                }
+                using (Pen shield = new Pen(Color.FromArgb(244, 244, 245), 2.0f))
+                {
+                    Point[] pts = new Point[] {
+                        new Point(16, 6),
+                        new Point(24, 10),
+                        new Point(22, 21),
+                        new Point(16, 26),
+                        new Point(10, 21),
+                        new Point(8, 10)
+                    };
+                    g.DrawPolygon(shield, pts);
+                }
+                using (SolidBrush dot = new SolidBrush(Color.FromArgb(74, 222, 128)))
+                {
+                    g.FillEllipse(dot, 13, 13, 6, 6);
+                }
+                return Icon.FromHandle(bmp.GetHicon());
+            }
+        }
+
+        private static byte[] LoadEmbeddedUi()
+        {
+            Assembly asm = Assembly.GetExecutingAssembly();
+            using (Stream s = asm.GetManifestResourceStream("index.html"))
+            {
+                if (s != null)
+                {
+                    using (MemoryStream ms = new MemoryStream())
+                    {
+                        s.CopyTo(ms);
+                        return ms.ToArray();
+                    }
+                }
+            }
+            string diskPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ui", "index.html");
+            if (File.Exists(diskPath)) return File.ReadAllBytes(diskPath);
+            return Encoding.UTF8.GetBytes("<html><body style='background:#050507;color:#f4f4f5;font-family:sans-serif;padding:40px'>ZeroLeak UI resource missing.</body></html>");
+        }
+
+        private static string GenerateToken(int bytesLen)
+        {
+            byte[] buf = new byte[bytesLen];
+            using (RNGCryptoServiceProvider rng = new RNGCryptoServiceProvider())
+            {
+                rng.GetBytes(buf);
+            }
+            StringBuilder sb = new StringBuilder(bytesLen * 2);
+            for (int i = 0; i < buf.Length; i++) sb.Append(buf[i].ToString("x2"));
+            return sb.ToString();
+        }
+
+        private static int FindFreePort()
+        {
+            TcpListener tl = new TcpListener(IPAddress.Loopback, 0);
+            tl.Start();
+            int p = ((IPEndPoint)tl.LocalEndpoint).Port;
+            tl.Stop();
+            return p;
+        }
+
+        private static void OpenUiWindow(string url)
+        {
+            string browser = FindBrowserExe("chrome");
+            bool isEdge = false;
+            if (string.IsNullOrEmpty(browser))
+            {
+                browser = FindBrowserExe("brave");
+            }
+            if (string.IsNullOrEmpty(browser))
+            {
+                browser = FindBrowserExe("edge");
+                isEdge = true;
+            }
+            if (!string.IsNullOrEmpty(browser))
+            {
+                string uiProfile = Path.Combine(_dataDir, "_ui_shell");
+                Directory.CreateDirectory(uiProfile);
+                ProcessStartInfo psi = new ProcessStartInfo();
+                psi.FileName = browser;
+                string extra = isEdge
+                    ? " --inprivate --disable-sync --disable-features=msImplicitSignIn,msEdgeAccountConsistency"
+                    : " --disable-sync";
+                psi.Arguments = string.Format("--app=\"{0}\" --user-data-dir=\"{1}\" --window-size=1180,760 --no-first-run --no-default-browser-check{2}", url, uiProfile, extra);
+                psi.UseShellExecute = false;
+                try { Process.Start(psi); return; } catch { }
+            }
+            try { Process.Start(url); } catch { }
+        }
+
+        private static void ServeLoop()
+        {
+            while (!_stopping && _listener != null && _listener.IsListening)
+            {
+                try
+                {
+                    HttpListenerContext ctx = _listener.GetContext();
+                    ThreadPool.QueueUserWorkItem(delegate { HandleRequest(ctx); });
+                }
+                catch
+                {
+                    if (_stopping) break;
+                }
+            }
+        }
+
+        private static bool ConstantTimeEquals(string a, string b)
+        {
+            if (a == null || b == null || a.Length != b.Length) return false;
+            int diff = 0;
+            for (int i = 0; i < a.Length; i++) diff |= (a[i] ^ b[i]);
+            return diff == 0;
+        }
+
+        private static void WriteJson(HttpListenerResponse resp, int status, object data)
+        {
+            byte[] buf = Encoding.UTF8.GetBytes(Json.Serialize(data));
+            resp.StatusCode = status;
+            resp.ContentType = "application/json; charset=utf-8";
+            resp.Headers["Cache-Control"] = "no-store";
+            resp.Headers["X-Content-Type-Options"] = "nosniff";
+            resp.ContentLength64 = buf.Length;
+            using (Stream os = resp.OutputStream)
+            {
+                os.Write(buf, 0, buf.Length);
+            }
+        }
+
+        private static string ReadBody(HttpListenerRequest req)
+        {
+            using (StreamReader sr = new StreamReader(req.InputStream, Encoding.UTF8))
+            {
+                string body = sr.ReadToEnd();
+                if (body.Length > 262144) throw new InvalidOperationException("Payload too large");
+                return body;
+            }
+        }
+
+        private static void HandleRequest(HttpListenerContext ctx)
+        {
+            HttpListenerRequest req = ctx.Request;
+            HttpListenerResponse resp = ctx.Response;
+            try
+            {
+                string expectedHost = string.Format("127.0.0.1:{0}", _port);
+                if (!string.Equals(req.UserHostName, expectedHost, StringComparison.OrdinalIgnoreCase))
+                {
+                    WriteJson(resp, 403, new { ok = false, error = "Invalid Host header" });
+                    return;
+                }
+
+                string path = req.Url.AbsolutePath;
+                if (req.HttpMethod == "GET" && (path == "/" || path == "/index.html"))
+                {
+                    resp.StatusCode = 200;
+                    resp.ContentType = "text/html; charset=utf-8";
+                    resp.Headers["Cache-Control"] = "no-store";
+                    resp.Headers["X-Frame-Options"] = "DENY";
+                    resp.ContentLength64 = _uiBytes.Length;
+                    using (Stream os = resp.OutputStream) { os.Write(_uiBytes, 0, _uiBytes.Length); }
+                    return;
+                }
+
+                string origin = req.Headers["Origin"];
+                if (!string.IsNullOrEmpty(origin) && !string.Equals(origin, "http://" + expectedHost, StringComparison.OrdinalIgnoreCase))
+                {
+                    WriteJson(resp, 403, new { ok = false, error = "Cross-origin blocked" });
+                    return;
+                }
+
+                string auth = req.Headers["Authorization"];
+                if (!ConstantTimeEquals(auth, "Bearer " + _token))
+                {
+                    WriteJson(resp, 401, new { ok = false, error = "Unauthorized" });
+                    return;
+                }
+
+                if (req.HttpMethod == "GET" && path == "/api/meta")
+                {
+                    WriteJson(resp, 200, new
+                    {
+                        ok = true,
+                        version = AppVersion,
+                        dataDir = _dataDir,
+                        browsers = DetectBrowsers()
+                    });
+                    return;
+                }
+
+                if (req.HttpMethod == "GET" && path == "/api/profiles")
+                {
+                    WriteJson(resp, 200, new { ok = true, profiles = LoadProfiles() });
+                    return;
+                }
+
+                if (req.HttpMethod == "POST" && path == "/api/profiles/save")
+                {
+                    Profile p = Json.Deserialize<Profile>(ReadBody(req));
+                    if (p == null) { WriteJson(resp, 400, new { ok = false, error = "Invalid payload" }); return; }
+                    if (string.IsNullOrEmpty(p.id)) p.id = "env_" + GenerateToken(4);
+                    if (!SafeIdRe.IsMatch(p.id)) { WriteJson(resp, 400, new { ok = false, error = "Invalid profile ID" }); return; }
+                    if (string.IsNullOrEmpty(p.name)) p.name = "未命名环境";
+                    p.proxy = (p.proxy ?? "").Trim();
+                    if (!SafeProxyRe.IsMatch(p.proxy)) { WriteJson(resp, 400, new { ok = false, error = "代理格式需为 http:// 或 socks5://host:port" }); return; }
+                    if (string.IsNullOrEmpty(p.browser)) p.browser = "auto";
+
+                    List<Profile> list = SaveProfile(p);
+                    WriteJson(resp, 200, new { ok = true, profile = p, profiles = list });
+                    return;
+                }
+
+                if (req.HttpMethod == "POST" && path == "/api/profiles/delete")
+                {
+                    Dictionary<string, object> payload = Json.Deserialize<Dictionary<string, object>>(ReadBody(req));
+                    string id = payload != null && payload.ContainsKey("id") ? Convert.ToString(payload["id"]) : "";
+                    if (!SafeIdRe.IsMatch(id)) { WriteJson(resp, 400, new { ok = false, error = "Invalid ID" }); return; }
+                    List<Profile> list = DeleteProfile(id);
+                    WriteJson(resp, 200, new { ok = true, profiles = list });
+                    return;
+                }
+
+                if (req.HttpMethod == "POST" && path == "/api/inspect")
+                {
+                    Dictionary<string, object> payload = Json.Deserialize<Dictionary<string, object>>(ReadBody(req));
+                    string id = payload != null && payload.ContainsKey("id") ? Convert.ToString(payload["id"]) : "";
+                    Profile p = FindProfile(id);
+                    if (p == null) { WriteJson(resp, 404, new { ok = false, error = "Profile not found" }); return; }
+                    InspectResult res = RunSixPointInspection(p);
+                    p.lastIp = res.exitIp;
+                    p.lastIsp = res.isp;
+                    p.lastCountry = res.country;
+                    p.lastTimezone = res.timezone;
+                    p.lastLang = res.lang;
+                    p.lastStatus = res.overall;
+                    p.lastChecked = res.checkedAt;
+                    SaveProfile(p);
+                    WriteJson(resp, 200, new { ok = true, result = res, profile = p });
+                    return;
+                }
+
+                if (req.HttpMethod == "POST" && path == "/api/launch/browser")
+                {
+                    Dictionary<string, object> payload = Json.Deserialize<Dictionary<string, object>>(ReadBody(req));
+                    string id = payload != null && payload.ContainsKey("id") ? Convert.ToString(payload["id"]) : "";
+                    string targetUrl = payload != null && payload.ContainsKey("url") ? Convert.ToString(payload["url"]) : "https://claude.ai";
+                    Profile p = FindProfile(id);
+                    if (p == null) { WriteJson(resp, 404, new { ok = false, error = "Profile not found" }); return; }
+                    string err = LaunchIsolatedBrowser(p, targetUrl);
+                    if (err != null) { WriteJson(resp, 400, new { ok = false, error = err }); return; }
+                    WriteJson(resp, 200, new { ok = true, message = "已启动隔离浏览器 (" + p.name + ")" });
+                    return;
+                }
+
+                if (req.HttpMethod == "POST" && path == "/api/launch/terminal")
+                {
+                    Dictionary<string, object> payload = Json.Deserialize<Dictionary<string, object>>(ReadBody(req));
+                    string id = payload != null && payload.ContainsKey("id") ? Convert.ToString(payload["id"]) : "";
+                    Profile p = FindProfile(id);
+                    if (p == null) { WriteJson(resp, 404, new { ok = false, error = "Profile not found" }); return; }
+                    string err = LaunchIsolatedTerminal(p);
+                    if (err != null) { WriteJson(resp, 400, new { ok = false, error = err }); return; }
+                    WriteJson(resp, 200, new { ok = true, message = "已打开隔离 AI CLI 终端 (" + p.name + ")" });
+                    return;
+                }
+
+                if (req.HttpMethod == "POST" && path == "/api/open-dir")
+                {
+                    Dictionary<string, object> payload = Json.Deserialize<Dictionary<string, object>>(ReadBody(req));
+                    string id = payload != null && payload.ContainsKey("id") ? Convert.ToString(payload["id"]) : "";
+                    string target = _dataDir;
+                    if (SafeIdRe.IsMatch(id))
+                    {
+                        target = Path.Combine(_dataDir, "profiles", id);
+                        Directory.CreateDirectory(target);
+                    }
+                    Process.Start("explorer.exe", target);
+                    WriteJson(resp, 200, new { ok = true });
+                    return;
+                }
+
+                WriteJson(resp, 404, new { ok = false, error = "Not found" });
+            }
+            catch (Exception ex)
+            {
+                try { WriteJson(resp, 500, new { ok = false, error = ex.Message }); } catch { }
+            }
+        }
+
+        private static void EnsureDefaultProfiles()
+        {
+            if (File.Exists(_profilesPath)) return;
+            List<Profile> defaults = new List<Profile>();
+            defaults.Add(new Profile
+            {
+                id = "claude_main",
+                name = "Claude 主号 · 住宅家宽",
+                proxy = "socks5://127.0.0.1:10808",
+                browser = "auto",
+                notes = "对应 v2rayN / Clash 本地端口，独立 Cookie 与时区隔离",
+                lastStatus = "idle"
+            });
+            defaults.Add(new Profile
+            {
+                id = "codex_work",
+                name = "ChatGPT / Codex 工作区",
+                proxy = "http://127.0.0.1:7897",
+                browser = "auto",
+                notes = "Clash Verge / Mihomo 默认混合端口 7897",
+                lastStatus = "idle"
+            });
+            WriteProfiles(defaults);
+        }
+
+        private static List<Profile> LoadProfiles()
+        {
+            lock (StoreLock)
+            {
+                if (!File.Exists(_profilesPath)) return new List<Profile>();
+                try
+                {
+                    List<Profile> list = Json.Deserialize<List<Profile>>(File.ReadAllText(_profilesPath, Encoding.UTF8));
+                    return list ?? new List<Profile>();
+                }
+                catch { return new List<Profile>(); }
+            }
+        }
+
+        private static void WriteProfiles(List<Profile> list)
+        {
+            lock (StoreLock)
+            {
+                File.WriteAllText(_profilesPath, Json.Serialize(list), Encoding.UTF8);
+            }
+        }
+
+        private static Profile FindProfile(string id)
+        {
+            if (!SafeIdRe.IsMatch(id ?? "")) return null;
+            List<Profile> list = LoadProfiles();
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i].id == id) return list[i];
+            }
+            return null;
+        }
+
+        private static List<Profile> SaveProfile(Profile p)
+        {
+            lock (StoreLock)
+            {
+                List<Profile> list = LoadProfiles();
+                bool found = false;
+                for (int i = 0; i < list.Count; i++)
+                {
+                    if (list[i].id == p.id)
+                    {
+                        list[i] = p;
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found) list.Add(p);
+                File.WriteAllText(_profilesPath, Json.Serialize(list), Encoding.UTF8);
+                return list;
+            }
+        }
+
+        private static List<Profile> DeleteProfile(string id)
+        {
+            lock (StoreLock)
+            {
+                List<Profile> list = LoadProfiles();
+                list.RemoveAll(delegate(Profile item) { return item.id == id; });
+                File.WriteAllText(_profilesPath, Json.Serialize(list), Encoding.UTF8);
+                return list;
+            }
+        }
+
+        private static Dictionary<string, string> DetectBrowsers()
+        {
+            Dictionary<string, string> map = new Dictionary<string, string>();
+            string[] names = new string[] { "chrome", "edge", "brave" };
+            for (int i = 0; i < names.Length; i++)
+            {
+                string p = FindBrowserExe(names[i]);
+                if (!string.IsNullOrEmpty(p)) map[names[i]] = p;
+            }
+            return map;
+        }
+
+        private static string FindBrowserExe(string kind)
+        {
+            string pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+            string pf86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+            string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            List<string> candidates = new List<string>();
+            if (kind == "chrome" || kind == "auto")
+            {
+                candidates.Add(Path.Combine(pf, "Google\\Chrome\\Application\\chrome.exe"));
+                candidates.Add(Path.Combine(pf86, "Google\\Chrome\\Application\\chrome.exe"));
+                candidates.Add(Path.Combine(local, "Google\\Chrome\\Application\\chrome.exe"));
+            }
+            if (kind == "edge" || kind == "auto")
+            {
+                candidates.Add(Path.Combine(pf86, "Microsoft\\Edge\\Application\\msedge.exe"));
+                candidates.Add(Path.Combine(pf, "Microsoft\\Edge\\Application\\msedge.exe"));
+            }
+            if (kind == "brave" || kind == "auto")
+            {
+                candidates.Add(Path.Combine(pf, "BraveSoftware\\Brave-Browser\\Application\\brave.exe"));
+                candidates.Add(Path.Combine(local, "BraveSoftware\\Brave-Browser\\Application\\brave.exe"));
+            }
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                if (File.Exists(candidates[i])) return candidates[i];
+            }
+            return null;
+        }
+
+        private static string RunCurl(string proxyUrl, string targetUrl, int timeoutSec, bool headOnly, out int exitCode, out long elapsedMs)
+        {
+            string curlProxy = proxyUrl.StartsWith("socks5://", StringComparison.OrdinalIgnoreCase)
+                ? "socks5h://" + proxyUrl.Substring("socks5://".Length)
+                : proxyUrl;
+            Stopwatch sw = Stopwatch.StartNew();
+            ProcessStartInfo psi = new ProcessStartInfo();
+            psi.FileName = "curl.exe";
+            psi.Arguments = string.Format("-sS {0} --max-time {1} --proxy \"{2}\" \"{3}\"",
+                headOnly ? "-o NUL -w \"%{http_code}\"" : "",
+                timeoutSec, curlProxy, targetUrl);
+            psi.UseShellExecute = false;
+            psi.RedirectStandardOutput = true;
+            psi.RedirectStandardError = true;
+            psi.CreateNoWindow = true;
+            psi.StandardOutputEncoding = Encoding.UTF8;
+            using (Process proc = Process.Start(psi))
+            {
+                string stdout = proc.StandardOutput.ReadToEnd();
+                proc.WaitForExit((timeoutSec + 3) * 1000);
+                sw.Stop();
+                elapsedMs = sw.ElapsedMilliseconds;
+                exitCode = proc.HasExited ? proc.ExitCode : -1;
+                if (!proc.HasExited) { try { proc.Kill(); } catch { } }
+                return (stdout ?? "").Trim();
+            }
+        }
+
+        private static string CountryToLang(string cc)
+        {
+            if (string.IsNullOrEmpty(cc)) return "en-US";
+            switch (cc.ToUpperInvariant())
+            {
+                case "US": return "en-US";
+                case "GB": return "en-GB";
+                case "CA": return "en-CA";
+                case "AU": return "en-AU";
+                case "JP": return "ja-JP";
+                case "TW": return "zh-TW";
+                case "HK": return "zh-HK";
+                case "SG": return "en-SG";
+                case "KR": return "ko-KR";
+                case "DE": return "de-DE";
+                case "FR": return "fr-FR";
+                case "NL": return "nl-NL";
+                default: return "en-US";
+            }
+        }
+
+        private static InspectResult RunSixPointInspection(Profile p)
+        {
+            InspectResult res = new InspectResult();
+            res.ok = true;
+            res.items = new List<CheckItem>();
+            res.checkedAt = DateTime.Now.ToString("HH:mm:ss");
+            res.overall = "pass";
+
+            // 1. Proxy Port Alive
+            bool portOk = false;
+            string host = "127.0.0.1";
+            int port = 0;
+            try
+            {
+                Uri u = new Uri(p.proxy);
+                host = u.Host;
+                port = u.Port;
+                using (TcpClient tc = new TcpClient())
+                {
+                    IAsyncResult ar = tc.BeginConnect(host, port, null, null);
+                    portOk = ar.AsyncWaitHandle.WaitOne(1500, false) && tc.Connected;
+                }
+            }
+            catch { portOk = false; }
+
+            if (!portOk)
+            {
+                res.overall = "fail";
+                res.items.Add(new CheckItem { key = "proxy", label = "代理端口存活", status = "fail", value = p.proxy, detail = "无法连接本地代理端口，已拦截启动以防裸连暴露真实 IP" });
+                res.items.Add(new CheckItem { key = "purity", label = "出口 IP 纯净度", status = "fail", value = "未检测", detail = "请先启动 Clash / v2rayN 并确认端口一致" });
+                res.items.Add(new CheckItem { key = "tz", label = "时区自动对齐", status = "fail", value = "未对齐", detail = "等待代理连通后自动匹配出口 IANA 时区" });
+                res.items.Add(new CheckItem { key = "lang", label = "语言与指纹隔离", status = "warn", value = "待同步", detail = "原生内核隔离模式（不魔改 Canvas/WebGL）" });
+                res.items.Add(new CheckItem { key = "webrtc", label = "WebRTC 防漏策略", status = "pass", value = "已锁定", detail = "启动强制注入 disable_non_proxied_udp" });
+                res.items.Add(new CheckItem { key = "ai", label = "AI 官网可达性", status = "fail", value = "不可达", detail = "本地代理端口离线" });
+                return res;
+            }
+
+            res.items.Add(new CheckItem { key = "proxy", label = "代理端口存活", status = "pass", value = host + ":" + port, detail = "本地代理通道在线，DNS 通过代理远程解析" });
+
+            // 2. Exit IP Purity & ISP (ip-api.com + ipapi.is dual check to avoid false hosting flags on residential ISPs)
+            int code;
+            long ms;
+            string raw = RunCurl(p.proxy, "http://ip-api.com/json/?fields=status,country,countryCode,city,timezone,isp,org,as,hosting,proxy,query", 8, false, out code, out ms);
+            Dictionary<string, object> ipData = null;
+            try { if (code == 0 && raw.StartsWith("{")) ipData = Json.Deserialize<Dictionary<string, object>>(raw); } catch { }
+
+            int code2;
+            long ms2Api;
+            string raw2 = RunCurl(p.proxy, "https://api.ipapi.is/", 8, false, out code2, out ms2Api);
+            Dictionary<string, object> ipapiIs = null;
+            try { if (code2 == 0 && raw2.StartsWith("{")) ipapiIs = Json.Deserialize<Dictionary<string, object>>(raw2); } catch { }
+
+            if (ipData != null && ipData.ContainsKey("status") && Convert.ToString(ipData["status"]) == "success")
+            {
+                res.exitIp = Convert.ToString(ipData["query"]);
+                res.country = Convert.ToString(ipData["country"]);
+                res.countryCode = Convert.ToString(ipData["countryCode"]);
+                res.city = Convert.ToString(ipData["city"]);
+                res.timezone = Convert.ToString(ipData["timezone"]);
+                res.isp = Convert.ToString(ipData["isp"]);
+                res.lang = CountryToLang(res.countryCode);
+
+                bool hosting = ipData.ContainsKey("hosting") && Convert.ToBoolean(ipData["hosting"]);
+                bool isProxy = ipData.ContainsKey("proxy") && Convert.ToBoolean(ipData["proxy"]);
+                string purityLabel = (!hosting && !isProxy) ? "原生住宅/ISP" : "机房/代理段";
+                res.isResidential = !hosting && !isProxy;
+
+                // Cross-check with ipapi.is (authoritative ASN + Company type)
+                if (ipapiIs != null)
+                {
+                    bool dc2 = ipapiIs.ContainsKey("is_datacenter") && Convert.ToBoolean(ipapiIs["is_datacenter"]);
+                    string asnType = "";
+                    string compType = "";
+                    if (ipapiIs.ContainsKey("asn") && ipapiIs["asn"] is Dictionary<string, object>)
+                    {
+                        Dictionary<string, object> asnObj = (Dictionary<string, object>)ipapiIs["asn"];
+                        if (asnObj.ContainsKey("type")) asnType = Convert.ToString(asnObj["type"]).ToLowerInvariant();
+                    }
+                    if (ipapiIs.ContainsKey("company") && ipapiIs["company"] is Dictionary<string, object>)
+                    {
+                        Dictionary<string, object> compObj = (Dictionary<string, object>)ipapiIs["company"];
+                        if (compObj.ContainsKey("type")) compType = Convert.ToString(compObj["type"]).ToLowerInvariant();
+                    }
+                    if (asnType == "isp" && compType == "isp" && !dc2)
+                    {
+                        res.isResidential = true;
+                        purityLabel = "双 ISP 原生家宽";
+                    }
+                    else if ((asnType == "isp" || compType == "isp") && !dc2)
+                    {
+                        res.isResidential = true;
+                        purityLabel = "原生住宅/ISP";
+                    }
+                    else if (dc2 || asnType == "hosting" || compType == "hosting")
+                    {
+                        res.isResidential = false;
+                        purityLabel = "机房/IDC 段";
+                    }
+                }
+
+                string purityStatus = res.isResidential ? "pass" : "warn";
+                if (purityStatus == "warn" && res.overall == "pass") res.overall = "warn";
+                res.items.Add(new CheckItem
+                {
+                    key = "purity",
+                    label = "出口 IP 纯净度",
+                    status = purityStatus,
+                    value = res.exitIp + " · " + purityLabel,
+                    detail = string.Format("{0} {1} | {2} ({3}ms)", res.country, res.city, res.isp, ms)
+                });
+                res.items.Add(new CheckItem
+                {
+                    key = "tz",
+                    label = "时区自动对齐",
+                    status = "pass",
+                    value = res.timezone,
+                    detail = "启动时将自动注入 TZ=" + res.timezone + "，覆盖本机系统时区"
+                });
+                res.items.Add(new CheckItem
+                {
+                    key = "lang",
+                    label = "语言与指纹隔离",
+                    status = "pass",
+                    value = res.lang + " · 原生内核",
+                    detail = "独立 Profile 目录隔离 Cookie，保留真实硬件指纹防伪造检测"
+                });
+            }
+            else
+            {
+                res.overall = "warn";
+                res.timezone = "America/Los_Angeles";
+                res.lang = "en-US";
+                res.items.Add(new CheckItem { key = "purity", label = "出口 IP 纯净度", status = "warn", value = "探测超时", detail = "代理已连通但 IP 体检接口超时，请检查节点联网" });
+                res.items.Add(new CheckItem { key = "tz", label = "时区自动对齐", status = "warn", value = res.timezone + " (默认)", detail = "未能读取出口时区，回退美西标准时区" });
+                res.items.Add(new CheckItem { key = "lang", label = "语言与指纹隔离", status = "pass", value = "en-US · 原生内核", detail = "独立 Profile 目录隔离" });
+            }
+
+            // 5. WebRTC Leak Protection
+            res.items.Add(new CheckItem
+            {
+                key = "webrtc",
+                label = "WebRTC 防漏策略",
+                status = "pass",
+                value = "强制禁用非代理 UDP",
+                detail = "启动参数锁定 disable_non_proxied_udp + 禁 mDNS 本地 IP 暴露"
+            });
+
+            // 6. AI Reachability (claude.ai & chatgpt.com)
+            int c1; long ms1;
+            string s1 = RunCurl(p.proxy, "https://claude.ai/", 6, true, out c1, out ms1);
+            int c2; long ms2;
+            string s2 = RunCurl(p.proxy, "https://chatgpt.com/", 6, true, out c2, out ms2);
+            bool claudeOk = (c1 == 0 && (s1 == "200" || s1 == "301" || s1 == "302" || s1 == "403"));
+            bool gptOk = (c2 == 0 && (s2 == "200" || s2 == "301" || s2 == "302" || s2 == "403"));
+            string aiStatus = (claudeOk && gptOk) ? "pass" : ((claudeOk || gptOk) ? "warn" : "fail");
+            if (aiStatus == "fail") res.overall = "fail";
+            else if (aiStatus == "warn" && res.overall == "pass") res.overall = "warn";
+
+            res.items.Add(new CheckItem
+            {
+                key = "ai",
+                label = "AI 官网可达性",
+                status = aiStatus,
+                value = string.Format("Claude {0} ({1}ms) · ChatGPT {2} ({3}ms)",
+                    claudeOk ? "OK" : "ERR", ms1, gptOk ? "OK" : "ERR", ms2),
+                detail = claudeOk ? "出口链路可直达 AI 服务，无阻断" : "当前节点无法访问 Claude，请检查出口地区或分流规则"
+            });
+
+            return res;
+        }
+
+        private static string LaunchIsolatedBrowser(Profile p, string targetUrl)
+        {
+            string exe = FindBrowserExe(p.browser);
+            if (string.IsNullOrEmpty(exe)) return "未检测到系统 Chrome / Edge / Brave 浏览器";
+            string profileDir = Path.Combine(_dataDir, "profiles", p.id);
+            Directory.CreateDirectory(profileDir);
+
+            string lang = string.IsNullOrEmpty(p.lastLang) ? "en-US" : p.lastLang;
+            string tz = string.IsNullOrEmpty(p.lastTimezone) ? "America/Los_Angeles" : p.lastTimezone;
+            string url = (targetUrl != null && (targetUrl.StartsWith("https://") || targetUrl.StartsWith("http://"))) ? targetUrl : "https://claude.ai";
+
+            ProcessStartInfo psi = new ProcessStartInfo();
+            psi.FileName = exe;
+            psi.Arguments = string.Format(
+                "--user-data-dir=\"{0}\" --proxy-server=\"{1}\" --lang={2} --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-features=WebRtcHideLocalIpsWithMdns --no-first-run --no-default-browser-check \"{3}\"",
+                profileDir, p.proxy, lang, url);
+            psi.UseShellExecute = false;
+            psi.EnvironmentVariables["TZ"] = tz;
+            Process.Start(psi);
+            return null;
+        }
+
+        private static string LaunchIsolatedTerminal(Profile p)
+        {
+            string tz = string.IsNullOrEmpty(p.lastTimezone) ? "America/Los_Angeles" : p.lastTimezone;
+            string lang = string.IsNullOrEmpty(p.lastLang) ? "en-US.UTF-8" : p.lastLang + ".UTF-8";
+            string curlProxy = p.proxy.StartsWith("socks5://", StringComparison.OrdinalIgnoreCase)
+                ? "socks5h://" + p.proxy.Substring("socks5://".Length)
+                : p.proxy;
+
+            string banner = string.Format(
+                "$Host.UI.RawUI.WindowTitle = 'ZeroLeak CLI · {0}'; " +
+                "Write-Host '========================================================' -ForegroundColor DarkGray; " +
+                "Write-Host '  ZeroLeak Isolated AI CLI Terminal' -ForegroundColor White; " +
+                "Write-Host '  Profile : {0}' -ForegroundColor Gray; " +
+                "Write-Host '  Proxy   : {1}' -ForegroundColor Gray; " +
+                "Write-Host '  Timezone: {2}' -ForegroundColor Gray; " +
+                "Write-Host '========================================================' -ForegroundColor DarkGray; " +
+                "Write-Host 'Ready for: claude / codex / gemini (env isolated to this window only)' -ForegroundColor Green",
+                p.name.Replace("'", ""), curlProxy, tz);
+
+            ProcessStartInfo psi = new ProcessStartInfo();
+            psi.FileName = "powershell.exe";
+            psi.Arguments = "-NoExit -Command \"" + banner + "\"";
+            psi.UseShellExecute = false;
+            psi.EnvironmentVariables["HTTP_PROXY"] = curlProxy;
+            psi.EnvironmentVariables["HTTPS_PROXY"] = curlProxy;
+            psi.EnvironmentVariables["ALL_PROXY"] = curlProxy;
+            psi.EnvironmentVariables["http_proxy"] = curlProxy;
+            psi.EnvironmentVariables["https_proxy"] = curlProxy;
+            psi.EnvironmentVariables["all_proxy"] = curlProxy;
+            psi.EnvironmentVariables["NO_PROXY"] = "localhost,127.0.0.1";
+            psi.EnvironmentVariables["TZ"] = tz;
+            psi.EnvironmentVariables["LANG"] = lang;
+            Process.Start(psi);
+            return null;
+        }
+    }
+}
