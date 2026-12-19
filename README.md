@@ -1,6 +1,6 @@
 # 介绍
 
-超轻量的 AI 零泄露沙箱与家宽体检工作台（70KB 单文件）；面向 Claude / ChatGPT / Codex / Gemini 的原生浏览器与 CLI 隔离
+最好用的 Claude / ChatGPT 零泄露隔离沙箱 & 家宽体检工具，70KB 双击即用
 
 # 特点
 
