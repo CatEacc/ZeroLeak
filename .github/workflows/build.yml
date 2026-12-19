@@ -1,1 +1,59 @@
-init
+name: Build & Verify ZeroLeak
+
+on:
+  push:
+    branches: [ main ]
+    tags:
+      - 'v*'
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  verify-scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check zeroleak.sh syntax
+        run: bash -n scripts/zeroleak.sh
+      - name: Check UI JS syntax
+        run: |
+          python3 -c '
+          import re
+          html = open("src/ui/index.html", encoding="utf-8").read()
+          m = re.search(r"<script>(.*?)</script>", html, re.S)
+          assert m, "No script tag found"
+          open("/tmp/ui_check.js", "w", encoding="utf-8").write(m.group(1))
+          '
+          node --check /tmp/ui_check.js
+
+  build-windows:
+    runs-on: windows-latest
+    needs: verify-scripts
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile ZeroLeak.exe (.NET 4.8)
+        shell: pwsh
+        run: .\build.ps1
+      - name: Generate SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          $h = (Get-FileHash dist\ZeroLeak.exe -Algorithm SHA256).Hash.ToLower()
+          "$h  ZeroLeak.exe" | Out-File -Encoding ascii dist\SHA256SUMS.txt
+          Get-Content dist\SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZeroLeak-windows-x64
+          path: |
+            dist/ZeroLeak.exe
+            dist/SHA256SUMS.txt
+      - name: Publish GitHub Release on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/ZeroLeak.exe
+            dist/SHA256SUMS.txt
