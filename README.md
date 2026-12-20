@@ -31,7 +31,7 @@
 
 门户与 100 分在线自检：https://cateacc.github.io/check.html
 
-Windows 单文件下载：https://github.com/CatEacc/ZeroLeak/releases
+Windows 单文件下载：[Releases](https://github.com/CatEacc/ZeroLeak/releases) · [GitHub Wiki 防封零泄露与家宽验真指南](https://github.com/CatEacc/ZeroLeak/wiki)
 
 原生双 ISP 家宽（美国 ATT / Verizon / 台湾 HiNet，合租/独享按需定制，私信看实测与报价）：https://t.me/yuanshenSHBot
 
