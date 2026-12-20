@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+import json, sys, urllib.parse
+
+def main():
+    uri = sys.argv[1].strip()
+    if not uri.startswith("vless://"):
+        raise SystemExit("Only vless:// URI is supported in built-in Xray mode.")
+    u = urllib.parse.urlparse(uri)
+    uid = u.username
+    host = u.hostname
+    port = u.port or 443
+    qs = urllib.parse.parse_qs(u.query)
+    get = lambda k, d="": (qs.get(k) or [d])[0]
+
+    net = get("type", "tcp")
+    sec = get("security", "none")
+    flow = get("flow", "")
+    enc = get("encryption", "none")
+
+    stream = {"network": net, "security": sec}
+    if sec == "reality":
+        stream["realitySettings"] = {
+            "serverName": get("sni", host),
+            "fingerprint": get("fp", "chrome"),
+            "publicKey": get("pbk", ""),
+            "shortId": get("sid", ""),
+            "spiderX": get("spx", "/"),
+        }
+        if get("pqv"):
+            stream["realitySettings"]["mldsa65Verify"] = get("pqv")
+    elif sec == "tls":
+        stream["tlsSettings"] = {
+            "serverName": get("sni", host),
+            "fingerprint": get("fp", "chrome"),
+        }
+
+    if net == "ws":
+        stream["wsSettings"] = {"path": get("path", "/"), "headers": {"Host": get("host", get("sni", host))}}
+    elif net == "xhttp":
+        stream["xhttpSettings"] = {"path": get("path", "/"), "host": get("host", get("sni", host)), "mode": get("mode", "auto")}
+    elif net == "grpc":
+        stream["grpcSettings"] = {"serviceName": get("serviceName", "")}
+
+    user_obj = {"id": uid, "encryption": enc}
+    if flow:
+        user_obj["flow"] = flow
+
+    cfg = {
+        "log": {"loglevel": "warning"},
+        "inbounds": [
+            {
+                "tag": "mixed-in",
+                "listen": "127.0.0.1",
+                "port": 10809,
+                "protocol": "mixed",
+                "settings": {"udp": True},
+                "sniffing": {"enabled": True, "destOverride": ["http", "tls", "quic"]},
+            }
+        ],
+        "outbounds": [
+            {
+                "tag": "proxy",
+                "protocol": "vless",
+                "settings": {"vnext": [{"address": host, "port": port, "users": [user_obj]}]},
+                "streamSettings": stream,
+            },
+            {"tag": "block", "protocol": "blackhole", "settings": {}},
+        ],
+        "routing": {
+            "domainStrategy": "AsIs",
+            "rules": [
+                {"type": "field", "network": "udp", "port": "443", "outboundTag": "block"},
+                {"type": "field", "port": "3478,19302", "outboundTag": "block"},
+                {"type": "field", "inboundTag": ["mixed-in"], "outboundTag": "proxy"},
+            ],
+        },
+    }
+
+    with open("/tmp/xray.json", "w", encoding="utf-8") as f:
+        json.dump(cfg, f, indent=2)
+    print(f"{host} {port}")
+
+if __name__ == "__main__":
+    main()
