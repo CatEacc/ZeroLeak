@@ -6,7 +6,8 @@ exit /b %errorlevel%
 #__PS_START__
 [Console]::InputEncoding  = [System.Text.Encoding]::UTF8
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-$Host.UI.RawUI.WindowTitle = "ZeroLeak · 双容器物理断网锁 一键中文验收 (CatEacc)"
+$Host.UI.RawUI.WindowTitle = "Windows PowerShell"
+try { $Host.UI.RawUI.BackgroundColor = "Black"; Clear-Host } catch {}
 
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
     foreach ($dir in @("D:\Docker\Program\resources\bin", "C:\Program Files\Docker\Docker\resources\bin")) {
@@ -14,15 +15,40 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
     }
 }
 
-Write-Host "============================================================" -ForegroundColor Cyan
-Write-Host "  ZeroLeak · Docker 双容器物理断网锁 一键防漏验收" -ForegroundColor Cyan
-Write-Host "============================================================" -ForegroundColor Cyan
-Write-Host ""
+function Show-CatEaccBanner {
+    $lines = @(
+        '   ______      __  ______               ',
+        '  / ____/___ _/ /_/ ____/___ ___________',
+        ' / /   / __ `/ __/ __/ / __ `/ ___/ ___/',
+        '/ /___/ /_/ / /_/ /___/ /_/ / /__/ /__  ',
+        '\____/\__,_/\__/_____/\__,_/\___/\___/  '
+    )
+    $colors = @("Green", "Green", "Cyan", "Cyan", "Yellow", "Magenta", "Magenta")
+    Write-Host ""
+    foreach ($line in $lines) {
+        $padded = $line.PadRight(42, ' ')
+        Write-Host -NoNewline "  "
+        for ($i = 0; $i -lt 7; $i++) {
+            Write-Host -NoNewline ($padded.Substring($i * 6, 6)) -ForegroundColor $colors[$i]
+        }
+        Write-Host ""
+    }
+    Write-Host ""
+    Write-Host -NoNewline "  猫e/acc (CatEacc)" -ForegroundColor Cyan
+    Write-Host " · ZeroLeak Docker 双容器物理断网锁一键验收" -ForegroundColor White
+    Write-Host "  ──────────────────────────────────────────────────────────" -ForegroundColor Green
+    Write-Host -NoNewline "  GitHub:  " -ForegroundColor Yellow
+    Write-Host "https://github.com/CatEacc/ZeroLeak" -ForegroundColor Cyan
+    Write-Host -NoNewline "  Channel: " -ForegroundColor Yellow
+    Write-Host "https://t.me/CatCryptoMaster" -ForegroundColor Cyan
+    Write-Host "  ──────────────────────────────────────────────────────────" -ForegroundColor Green
+    Write-Host ""
+}
 
+Show-CatEaccBanner
 $allOk = $true
 
-# 1. 双容器状态
-Write-Host "[1/4] 检查双容器运行状态..." -ForegroundColor White
+Write-Host "  [1/4] 检查双容器运行状态" -ForegroundColor Yellow
 $gateStatus = (docker inspect -f "{{.State.Status}}" claude-proxy-gate 2>$null)
 $boxStatus  = (docker inspect -f "{{.State.Status}}" claude-sandbox-browser 2>$null)
 if ($gateStatus -eq "running" -and $boxStatus -eq "running") {
@@ -33,8 +59,7 @@ if ($gateStatus -eq "running" -and $boxStatus -eq "running") {
 }
 Write-Host ""
 
-# 2. 物理断网锁测试
-Write-Host "[2/4] 测试物理断网锁（强行绕过代理直连 1.1.1.1，必须被掐死）..." -ForegroundColor White
+Write-Host "  [2/4] 测试物理断网锁（强行绕过代理直连 1.1.1.1）" -ForegroundColor Yellow
 docker exec claude-proxy-gate curl -s --noproxy "*" --max-time 3 https://1.1.1.1 *> $null
 $directCode = $LASTEXITCODE
 if ($directCode -eq 28 -or $directCode -eq 7) {
@@ -45,8 +70,7 @@ if ($directCode -eq 28 -or $directCode -eq 7) {
 }
 Write-Host ""
 
-# 3. 海外代理出口检测
-Write-Host "[3/4] 检测沙箱出口 IP 与运营商..." -ForegroundColor White
+Write-Host "  [3/4] 检测沙箱海外代理出口与运营商" -ForegroundColor Yellow
 $org = (docker exec claude-proxy-gate curl -s --proxy http://127.0.0.1:10809 --max-time 10 https://ipinfo.io/org 2>$null)
 if ($org) {
     Write-Host "  [通过] 出口运营商：$org" -ForegroundColor Green
@@ -56,8 +80,7 @@ if ($org) {
 }
 Write-Host ""
 
-# 4. 国内探针检测
-Write-Host "[4/4] 检测国内测速站视角（验证国内网站也看不到真实宽带）..." -ForegroundColor White
+Write-Host "  [4/4] 检测国内测速站视角（验证国内网站同样 0 泄露）" -ForegroundColor Yellow
 $cnProbe = (docker exec claude-proxy-gate curl -s --proxy http://127.0.0.1:10809 --max-time 10 https://myip.ipip.net 2>$null)
 if ($cnProbe) {
     Write-Host "  [通过] $cnProbe" -ForegroundColor Green
@@ -66,14 +89,15 @@ if ($cnProbe) {
 }
 Write-Host ""
 
+Write-Host "  === 综合验收结论 ===" -ForegroundColor Yellow
+Write-Host "  ──────────────────────────────────────────────────────────" -ForegroundColor Green
 if ($allOk) {
-    Write-Host "============================================================" -ForegroundColor Green
-    Write-Host "  全部验收通过！断网锁已生效，打开 http://127.0.0.1:3000 安心使用" -ForegroundColor Green
-    Write-Host "============================================================" -ForegroundColor Green
+    Write-Host "  [通过] 物理断网锁与零泄露全部生效！打开 http://127.0.0.1:3000 安心使用" -ForegroundColor Green
 } else {
-    Write-Host "============================================================" -ForegroundColor Red
-    Write-Host "  存在未通过项，请先排查上方红色提示再登录高价值账号" -ForegroundColor Red
-    Write-Host "============================================================" -ForegroundColor Red
+    Write-Host "  [失败] 存在未通过项，请先排查上方红色提示再登录高价值账号" -ForegroundColor Red
 }
 Write-Host ""
-Read-Host "按回车键关闭窗口"
+Write-Host "  本工具由 猫e/acc (CatEacc) 维护提供" -ForegroundColor Cyan
+Write-Host "  TG 频道: https://t.me/CatCryptoMaster" -ForegroundColor Cyan
+Write-Host ""
+Read-Host "  按回车键关闭窗口"
