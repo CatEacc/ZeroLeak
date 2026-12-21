@@ -65,7 +65,7 @@ bash scripts/zeroleak.sh --name claude_main --proxy socks5://127.0.0.1:10808
 
 ## 模式 B：Docker 双容器物理断网锁（0 字节泄露）
 
-克隆仓库进入 `docker/claude-sandbox/`，粘贴一条 `vless://` 节点链接，30 秒拉起独立英文浏览器密室（本机打开 `http://127.0.0.1:3000`）：
+下载仓库（没装 Git 的 Windows 用户直接点右上角绿色 `Code` -> `Download ZIP` 解压）进入 `docker/claude-sandbox/`，粘贴一条 `vless://` 节点链接，30 秒拉起独立英文浏览器密室（本机打开 `http://127.0.0.1:3000`）：
 
 ```bash
 git clone https://github.com/CatEacc/ZeroLeak.git
@@ -90,8 +90,8 @@ CLI 常用模式:
   zeroleak.sh --name <id> --proxy <url> --mode terminal macOS / Linux 启动隔离终端
 
 Docker 双容器物理断网锁:
-  Windows:       双击 docker/claude-sandbox/start.bat (停止双击 stop.bat)
-  macOS / Linux: bash docker/claude-sandbox/start.sh
+  Windows:       双击 docker/claude-sandbox/start.bat (验证双击 verify.bat，停止双击 stop.bat)
+  macOS / Linux: bash docker/claude-sandbox/start.sh (验证运行 bash docker/claude-sandbox/verify.sh)
 
 反馈问题: https://github.com/CatEacc/ZeroLeak/issues
 频道 / 群: https://t.me/CatCryptoMaster · https://t.me/loorigroup

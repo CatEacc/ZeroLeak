@@ -21,6 +21,8 @@ Windows 默认安装会把程序和好几个 G 的虚拟硬盘全塞进 C 盘。
 winget install -e --id Docker.DockerDesktop --custom "install --accept-license --installation-dir=D:\Docker\Program --wsl-default-data-root=D:\Docker\Data"
 ```
 
+> 只有 C 盘的笔记本直接跑默认命令即可：`winget install -e --id Docker.DockerDesktop`
+
 看到红框里显示官方域名和「已成功安装」就完成了：
 
 ![第 1 步：管理员终端一键把 Docker Desktop 装到 D 盘实拍](images/step1_docker_install.png)
@@ -52,40 +54,43 @@ wsl --update
 
 ---
 
-## 第 3 步（可选）：给 Docker Desktop 装开源中文汉化包
+## 第 3 步（可选）：Docker Desktop 汉化（建议直接跳过）
 
-看不惯英文界面的话，可以用 GitHub 上持续维护的高星开源汉化项目 [asxez/DockerDesktop-CN](https://github.com/asxez/DockerDesktop-CN/releases)（公开 GitHub Actions 每天自动从官方原版安装包替换中文词典打包，源码全公开）。
+全程只需要双击我们提供的中文脚本（`start.bat` / `verify.bat` / `stop.bat`），**根本不用看 Docker Desktop 英文界面**，建议直接跳到第 4 步。
+
+<details>
+<summary>如果你实在想把 Docker Desktop 界面改成中文，点此展开（务必核对版本号完全一致）</summary>
+
+使用开源项目 [asxez/DockerDesktop-CN](https://github.com/asxez/DockerDesktop-CN/releases)（覆盖 `.exe` 会破坏官方签名且版本号不一致会导致打不开，请务必先确认版本完全匹配）：
 
 1. 对照上一步记下的右下角版本号（例如 `4.103.0`），去 Releases 页面找到**完全一致的版本**，下载对应系统的汉化压缩包（Windows 选 `app-Windows-x86.zip`）。
 2. **完全退出 Docker Desktop**（右下角托盘图标右键 Quit）。
 3. 把下载好的压缩包解压到任意文件夹（比如 `D:\Docker\cn_patch\`），里面会有 `Docker Desktop.exe`、`app.asar`、`app.asar.unpacked`。
-4. 在**管理员 PowerShell** 里先备份原版再覆盖（如果你装在 C 盘默认路径，把下面的 `D:\Docker\Program` 换成 `C:\Program Files\Docker\Docker`）：
+4. 在**管理员 PowerShell** 里先停止进程再覆盖（如果你装在 C 盘默认路径，把下面的 `D:\Docker\Program` 换成 `C:\Program Files\Docker\Docker`）：
 
 ```powershell
-# 1. 停止 Docker 进程
 Get-Process | Where-Object { $_.ProcessName -match 'Docker' } | Stop-Process -Force -ErrorAction SilentlyContinue
-
-# 2. 覆盖汉化文件到 frontend 目录
 Copy-Item 'D:\Docker\cn_patch\Docker Desktop.exe' 'D:\Docker\Program\frontend\Docker Desktop.exe' -Force
 Copy-Item 'D:\Docker\cn_patch\app.asar' 'D:\Docker\Program\frontend\resources\app.asar' -Force
 Copy-Item -Recurse 'D:\Docker\cn_patch\app.asar.unpacked\*' 'D:\Docker\Program\frontend\resources\app.asar.unpacked\' -Force
 ```
 
-5. 重新双击桌面上的 Docker Desktop，界面直接变成纯中文。
+5. 重新双击桌面上的 Docker Desktop 即可变成中文（后续升级 Docker 大版本会还原英文）。
 
-> 注意：以后 Docker Desktop 升级大版本会还原成英文，等汉化仓库发对应新版本再覆盖一次即可。
+</details>
 
 ---
 
 ## 第 4 步：30 秒一键拉起双容器沙箱
 
 ### Windows 用户
-1. 下载本仓库后，进入 `docker/claude-sandbox/` 目录，双击 **`start.bat`**。
+1. 下载本仓库（没装 Git 直接在仓库首页点右上角绿色 **`Code` -> `Download ZIP`** 解压），进入 `docker/claude-sandbox/` 目录，双击 **`start.bat`**。
 2. 脚本会让你选联网模式：
-   - **选 `[1]`（强烈推荐）**：直接粘贴一条你的 `vless://` 节点链接（比如美国原生家宽节点）。容器内置最新版 Xray 100% 纯全局走海外，完全不受你电脑外面 v2rayN / Clash「国内直连分流」的影响，外面照常刷抖音用微信、甚至关掉代理软件，沙箱里照样稳稳连美国。
-   - **选 `[2]`**：接你电脑本机的代理端口（v2rayN 默认 `10808` / Clash 默认 `7890`；选这个模式前，记得在代理软件里打开 **允许来自局域网的连接 / Allow LAN**）。
+   - **选 `[1]`（强烈推荐）**：直接粘贴一条你的 `vless://` 节点链接（比如美国原生家宽节点）。容器内置最新版 Xray 100% 纯全局走海外，完全不受你电脑外面 v2rayN / FlClash「国内直连分流」的影响，外面照常刷抖音用微信、甚至关掉代理软件，沙箱里照样稳稳连美国。
+   - **选 `[2]`**：接你电脑本机的代理端口（v2rayN 默认 `10808` / FlClash 默认 `7890`；选这个模式前，记得在代理软件里打开 **允许来自局域网的连接 / Allow LAN**）。
 3. 后面访问端口（默认 `3000`）和时区（默认 `America/Los_Angeles`）直接一路回车就行。
 4. 首次启动会拉取镜像，大概半分钟到一分钟，拉完浏览器会自动打开 **`http://127.0.0.1:3000`**，直接出现干净的单标签 `claude.ai/login` 页面。
+   - **卡在拉取镜像不动怎么办？** 打开 Docker Desktop -> 右上角齿轮 **Settings** -> **Resources** -> **Proxies** -> 开启 **Manual proxy configuration**，在 HTTP/HTTPS 填入本机代理（例如 `http://127.0.0.1:10808`），点 **Apply & restart** 后重新双击 `start.bat`。
 
 ### macOS / Linux 用户
 ```bash
@@ -96,10 +101,14 @@ chmod +x start.sh && ./start.sh
 
 ---
 
-## 第 5 步：两招验明真身（确认 0 泄露）
+## 第 5 步：一键中文验真（确认 0 泄露）
 
-1. **查出口是不是纯单美国 IP**：在沙箱里的浏览器新开标签页访问 `https://cateacc.github.io/check.html`（内置多出口对比 + IPv6 泄露体检）或 `https://myip.ipip.net`（纯文本单行显示，无广告）。用模式 `[1]`（内置 Xray）时，海外与国内方向测出来的都只有你那一个美国节点 IP，绝不会出现家里宽带 IP。
-2. **测物理断网锁**：打开终端跑下面这行命令强行绕过代理直连外网，结果必须超时报错（`exit 28`），证明容器里一丁点直连都出不去：
+1. **直接跑一键验收脚本（最省事）**：
+   - **Windows**：在 `docker/claude-sandbox/` 目录直接双击 **`verify.bat`**；
+   - **macOS / Linux**：运行 `bash verify.sh`。
+   - 脚本会自动完成 4 项中文体检：容器在线状态 -> 物理断网锁强行直连 `1.1.1.1` 必须被掐死（`exit 28`）-> 代理出口 IP/ASN 验真 -> 国内探针同步只显海外节点 IP。
+2. **浏览器直观复核**：在沙箱里的浏览器新开标签页访问 `https://cateacc.github.io/check.html`（多出口对比 + IPv6 泄露体检）或 `https://myip.ipip.net`。用模式 `[1]`（内置 Xray）时，海外与国内方向测出来的都只有你那一个美国节点 IP，绝不会出现家里宽带 IP。
+3. **手动单行命令复测物理断网锁（可选）**：
 
 ```bash
 docker exec claude-proxy-gate curl -s --noproxy '*' --max-time 3 https://1.1.1.1
