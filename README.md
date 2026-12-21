@@ -11,7 +11,7 @@ Claude / ChatGPT / Codex 零泄露防封隔离沙箱，提供 **70KB 轻量单�
 
 ![Docker 双容器物理断网锁实拍：本机打开 127.0.0.1:3000 进入纯净英文隔离环境](docker/claude-sandbox/claude_sandbox_preview.png)
 
-![真机实测：强行绕过代理直连被 iptables 物理掐死（exit 28），国内探针同样只显示美国节点 IP](docker/claude-sandbox/images/step5_verify_zero_leak.png)
+![ZeroLeak 双模式零泄露防封工作台与物理断网锁一键验收](docs/zeroleak_preview.png)
 
 # 特点
 
