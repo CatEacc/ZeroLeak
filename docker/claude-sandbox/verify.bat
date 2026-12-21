@@ -16,6 +16,13 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
 }
 
 function Show-CatEaccBanner {
+    $e = [char]27
+    $rs = "$e[0m"
+    $bd = "$e[1m"
+    $stops = @(
+        @(0,245,212),  @(0,187,249),  @(155,93,229),
+        @(241,91,181), @(255,94,91),  @(255,159,28)
+    )
     $lines = @(
         '   ______      __  ______               ',
         '  / ____/___ _/ /_/ ____/___ ___________',
@@ -23,25 +30,32 @@ function Show-CatEaccBanner {
         '/ /___/ /_/ / /_/ /___/ /_/ / /__/ /__  ',
         '\____/\__,_/\__/_____/\__,_/\___/\___/  '
     )
-    $colors = @("Green", "Green", "Cyan", "Cyan", "Yellow", "Magenta", "Magenta")
     Write-Host ""
     foreach ($line in $lines) {
-        $padded = $line.PadRight(42, ' ')
-        Write-Host -NoNewline "  "
-        for ($i = 0; $i -lt 7; $i++) {
-            Write-Host -NoNewline ($padded.Substring($i * 6, 6)) -ForegroundColor $colors[$i]
+        $sb = New-Object System.Text.StringBuilder
+        [void]$sb.Append("  $bd")
+        for ($j = 0; $j -lt $line.Length; $j++) {
+            $ch = $line[$j]
+            if ($ch -eq ' ') { [void]$sb.Append(' '); continue }
+            $t = [Math]::Min(1.0, $j / 41.0)
+            $pos = $t * ($stops.Count - 1)
+            $idx = [Math]::Min($stops.Count - 2, [int][Math]::Floor($pos))
+            $f = $pos - $idx
+            $r = [int][Math]::Round($stops[$idx][0] + ($stops[$idx+1][0] - $stops[$idx][0]) * $f)
+            $g = [int][Math]::Round($stops[$idx][1] + ($stops[$idx+1][1] - $stops[$idx][1]) * $f)
+            $b = [int][Math]::Round($stops[$idx][2] + ($stops[$idx+1][2] - $stops[$idx][2]) * $f)
+            [void]$sb.Append("$e[38;2;$r;$g;${b}m$ch")
         }
-        Write-Host ""
+        [void]$sb.Append($rs)
+        Write-Host $sb.ToString()
     }
+    $hr = "  $e[38;2;255;94;168m──────────────────────────────────────────────────────────$rs"
     Write-Host ""
-    Write-Host -NoNewline "  猫e/acc (CatEacc)" -ForegroundColor Cyan
-    Write-Host " · ZeroLeak Docker 双容器物理断网锁一键验收" -ForegroundColor White
-    Write-Host "  ──────────────────────────────────────────────────────────" -ForegroundColor Green
-    Write-Host -NoNewline "  GitHub:  " -ForegroundColor Yellow
-    Write-Host "https://github.com/CatEacc/ZeroLeak" -ForegroundColor Cyan
-    Write-Host -NoNewline "  Channel: " -ForegroundColor Yellow
-    Write-Host "https://t.me/CatCryptoMaster" -ForegroundColor Cyan
-    Write-Host "  ──────────────────────────────────────────────────────────" -ForegroundColor Green
+    Write-Host "  $e[1;38;2;57;208;216m猫e/acc (CatEacc)$rs $e[38;2;220;228;238m· ZeroLeak Docker 双容器物理断网锁一键验收$rs $e[1;38;2;245;197;66mv0.1.0$rs"
+    Write-Host $hr
+    Write-Host "  $e[38;2;121;192;255mGitHub:  $rs$e[38;2;88;166;255mhttps://github.com/CatEacc/ZeroLeak$rs"
+    Write-Host "  $e[38;2;121;192;255mChannel: $rs$e[38;2;88;166;255mhttps://t.me/CatCryptoMaster$rs"
+    Write-Host $hr
     Write-Host ""
 }
 
