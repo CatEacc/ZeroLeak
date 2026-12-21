@@ -2,6 +2,8 @@
 
 Claude / ChatGPT / Codex 零泄露防封隔离沙箱，提供 **70KB 轻量单文件 EXE** 与 **Docker 双容器物理断网锁（iptables OUTPUT DROP）** 轻重双模式
 
+> **自建机房推荐（含 AFF 官网同价）**：[搬瓦工 BandwagonHost（优惠码 `BWHCGLUKKB` 立减 6.77%）](https://bandwagonhost.com/aff.php?aff=86554) · [DMIT 美西 / 亚太三网优化](https://www.dmit.io/aff.php?aff=27495)
+
 # 轻重双模式怎么选
 
 | 模式 | 适合人群 | 核心隔离机制 | 平台支持 |
