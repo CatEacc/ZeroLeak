@@ -1,10 +1,51 @@
 #!/usr/bin/env bash
 set -u
 
-echo "============================================================"
-echo "  ZeroLeak · Docker 双容器物理断网锁 一键防漏验收"
-echo "============================================================"
+ESC="$(printf '\033')"
+R="${ESC}[0m"
+B="${ESC}[1m"
+
+print_cateacc_logo() {
+    awk -v stops="0,245,212;0,187,249;155,93,229;241,91,181;255,94,91;255,159,28" -v esc="$ESC" -v rs="$R" -v bd="$B" '
+    BEGIN {
+        n = split(stops, arr, ";")
+        for (i = 1; i <= n; i++) {
+            split(arr[i], rgb, ",")
+            sr[i] = rgb[1]; sg[i] = rgb[2]; sb[i] = rgb[3]
+        }
+    }
+    {
+        line = $0; len = length(line)
+        printf "  %s", bd
+        for (j = 1; j <= len; j++) {
+            ch = substr(line, j, 1)
+            if (ch == " ") { printf " "; continue }
+            t = (j - 1) / 41.0; if (t > 1) t = 1
+            pos = t * (n - 1) + 1; idx = int(pos); if (idx >= n) idx = n - 1
+            f = pos - idx
+            r = int(sr[idx] + (sr[idx+1] - sr[idx]) * f + 0.5)
+            g = int(sg[idx] + (sg[idx+1] - sg[idx]) * f + 0.5)
+            b = int(sb[idx] + (sb[idx+1] - sb[idx]) * f + 0.5)
+            printf "%s[38;2;%d;%d;%dm%s", esc, r, g, b, ch
+        }
+        printf "%s\n", rs
+    }
+    ' <<'BANNER'
+   ______      __  ______               
+  / ____/___ _/ /_/ ____/___ ___________
+ / /   / __ `/ __/ __/ / __ `/ ___/ ___/
+/ /___/ /_/ / /_/ /___/ /_/ / /__/ /__  
+\____/\__,_/\__/_____/\__,_/\___/\___/  
+BANNER
+}
+
 echo ""
+print_cateacc_logo
+printf "  %s猫e/acc (CatEacc)%s · ZeroLeak Docker 双容器物理断网锁一键验收 %sv0.1.0%s\n" "${B}${ESC}[38;2;57;208;216m" "$R" "${B}${ESC}[38;2;245;197;66m" "$R"
+printf "  %s──────────────────────────────────────────────────────────%s\n" "${ESC}[38;2;255;94;168m" "$R"
+printf "  %sGitHub:%s  %shttps://github.com/CatEacc/ZeroLeak%s\n" "${ESC}[38;2;121;192;255m" "$R" "${ESC}[38;2;88;166;255m" "$R"
+printf "  %sChannel:%s %shttps://t.me/CatCryptoMaster%s\n" "${ESC}[38;2;121;192;255m" "$R" "${ESC}[38;2;88;166;255m" "$R"
+printf "  %s──────────────────────────────────────────────────────────%s\n\n" "${ESC}[38;2;255;94;168m" "$R"
 
 ALL_OK=1
 
