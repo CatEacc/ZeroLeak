@@ -81,7 +81,7 @@ Write-Host "[PASS] 1. 代理端口在线: $($u.Host):$($u.Port)" -ForegroundColo
 # 2. Exit IP Purity (ip-api.com + ipapi.is dual-DB cross-check) & Timezone
 $info = $null
 try {
-    $raw = curl.exe -sS --max-time 8 --proxy $curlProxy "http://ip-api.com/json/?fields=status,country,countryCode,city,timezone,isp,hosting,proxy,query"
+    $raw = curl.exe -sS --max-time 8 --proxy $curlProxy "http://ip-api.com/json/?fields=status,country,countryCode,city,timezone,offset,isp,hosting,proxy,query"
     if ($raw -and $raw.Trim().StartsWith("{")) {
         $info = $raw | ConvertFrom-Json
     }
@@ -114,7 +114,13 @@ if (-not $info -or $info.status -ne "success") {
     $tz = $info.timezone
     $langMap = @{ US='en-US'; GB='en-GB'; CA='en-CA'; AU='en-AU'; JP='ja-JP'; TW='zh-TW'; HK='zh-HK'; SG='en-SG'; KR='ko-KR'; DE='de-DE'; FR='fr-FR' }
     $lang = if ($langMap.ContainsKey($info.countryCode)) { $langMap[$info.countryCode] } else { 'en-US' }
-    Write-Host "[PASS] 3. 时区自动对齐: $tz" -ForegroundColor Green
+    $localOff = [int][TimeZoneInfo]::Local.GetUtcOffset([DateTime]::UtcNow).TotalSeconds
+    $exitOff = if ($null -ne $info.offset) { [int]$info.offset } else { $localOff }
+    if ($localOff -eq $exitOff) {
+        Write-Host "[PASS] 3. 时区一致: $tz (与本机 Windows 时区匹配)" -ForegroundColor Green
+    } else {
+        Write-Host "[WARN] 3. 时区不一致: 出口 $tz (Windows Chrome 不读 TZ 变量，请改系统时区或用模式 B Docker 沙箱)" -ForegroundColor Yellow
+    }
     Write-Host "[PASS] 4. 语言对齐: $lang (原生浏览器内核，不魔改硬件指纹)" -ForegroundColor Green
 }
 
@@ -130,12 +136,22 @@ Write-Host "[$(if($cOk -and $gOk){'PASS'}else{'WARN'})] 6. AI 官网可达: Clau
 if ($Mode -eq "check") { exit 0 }
 
 if ($Mode -eq "terminal") {
-    $env:HTTP_PROXY = $curlProxy
-    $env:HTTPS_PROXY = $curlProxy
+    $httpProxy = if ($Proxy -match '^socks5h?://') { $Proxy -replace '^socks5h?://', 'http://' } else { $Proxy }
+    curl.exe -sS --max-time 4 -o NUL --proxy $httpProxy "https://claude.ai/" 2>$null
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "[FAIL] 当前端口不支持 HTTP 代理 ($httpProxy)。Claude Code 仅支持 HTTP 代理，请使用 v2rayN (10808) 或 Clash (7897) 混合端口。" -ForegroundColor Red
+        exit 1
+    }
+    $env:HTTP_PROXY = $httpProxy
+    $env:HTTPS_PROXY = $httpProxy
     $env:ALL_PROXY = $curlProxy
+    $env:http_proxy = $httpProxy
+    $env:https_proxy = $httpProxy
+    $env:all_proxy = $curlProxy
+    $env:NODE_USE_ENV_PROXY = "1"
     $env:TZ = $tz
     $env:LANG = "$lang.UTF-8"
-    Write-Host "`n已注入隔离代理与时区环境变量（仅当前终端有效），可直接运行 claude / codex / gemini。" -ForegroundColor Cyan
+    Write-Host "`n已注入隔离 HTTP 代理 ($httpProxy) + NODE_USE_ENV_PROXY=1 与时区变量（仅当前终端有效），可直接运行 claude / codex / gemini。" -ForegroundColor Cyan
     exit 0
 }
 
@@ -153,9 +169,10 @@ if (-not $exe) { throw "未找到系统 Chrome 或 Edge 浏览器" }
 $profileDir = Join-Path $env:LOCALAPPDATA "ZeroLeak\profiles\$Name"
 New-Item -ItemType Directory -Force -Path $profileDir | Out-Null
 
+$chromeProxy = if ($Proxy -match '^socks5h://') { $Proxy -replace '^socks5h://', 'socks5://' } else { $Proxy }
 $psi = New-Object System.Diagnostics.ProcessStartInfo
 $psi.FileName = $exe
-$psi.Arguments = "--user-data-dir=`"$profileDir`" --proxy-server=`"$Proxy`" --lang=$lang --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-features=WebRtcHideLocalIpsWithMdns --disable-quic --no-first-run --no-default-browser-check `"$Url`""
+$psi.Arguments = "--user-data-dir=`"$profileDir`" --proxy-server=`"$chromeProxy`" --lang=$lang --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-features=WebRtcHideLocalIpsWithMdns --disable-quic --no-first-run --no-default-browser-check `"$Url`""
 $psi.UseShellExecute = $false
 $psi.EnvironmentVariables["TZ"] = $tz
 [System.Diagnostics.Process]::Start($psi) | Out-Null
