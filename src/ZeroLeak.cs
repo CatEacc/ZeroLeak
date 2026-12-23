@@ -107,7 +107,7 @@ namespace ZeroLeak
 
     internal static class Program
     {
-        private const string AppVersion = "v0.2.0";
+        private const string AppVersion = "v0.2.1";
         private static readonly Regex SafeIdRe = new Regex("^[a-zA-Z0-9_-]{1,40}$", RegexOptions.Compiled);
         private static readonly Regex SafeProxyRe = new Regex("^(http|https|socks5|socks5h)://[a-zA-Z0-9.\\[\\]:-]+$", RegexOptions.Compiled);
         private static readonly Regex SafeLangRe = new Regex("^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})?$", RegexOptions.Compiled);
