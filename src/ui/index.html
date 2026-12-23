@@ -586,7 +586,7 @@ html, body {
         <div style="font-size:12px;color:var(--text-muted);display:flex;flex-direction:column;gap:8px;">
           <div>1. 每个环境使用独立原生浏览器数据目录，物理隔离 Cookie 与会话。</div>
           <div>2. 启动前强制探测本地代理存活与出口住宅纯净度，掉线自动拦截。</div>
-          <div>3. 自动按出口 IP 注入对应 IANA 时区、语言并锁定 WebRTC 防漏策略。</div>
+          <div>3. 自动比对出口 IP 时区与本机 Windows 时区是否一致（不符则预警），终端模式自动注入 HTTP 代理与 TZ。</div>
           <div>4. AI CLI 终端仅在当前子进程注入代理变量，不污染系统全局环境。</div>
           <div style="margin-top:4px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.08);line-height:1.6;">
             需要物理断网锁可进阶使用 <a href="https://github.com/CatEacc/ZeroLeak/blob/main/docker/claude-sandbox/README.md" target="_blank" rel="noopener" style="color:#e4e4e7;text-decoration:underline;">Docker 双容器沙箱</a>；需要美国 ATT / Verizon 或台湾 HiNet 原生双 ISP 家宽可联系 <a href="https://t.me/yuanshenSHBot" target="_blank" rel="noopener" style="color:#e4e4e7;text-decoration:underline;">@yuanshenSHBot</a>。
@@ -623,9 +623,9 @@ html, body {
             <div class="check-detail">识别原生住宅家宽 / 机房 IP 与归属地</div>
           </div>
           <div class="check-box">
-            <div class="check-top"><span class="check-label"><span class="dot"></span>时区自动对齐</span></div>
+            <div class="check-top"><span class="check-label"><span class="dot"></span>时区一致性核验</span></div>
             <div class="check-val">待体检</div>
-            <div class="check-detail">自动按出口 IP 注入对应 IANA 时区</div>
+            <div class="check-detail">比对本机 Windows 时区与出口 IP 时区是否一致</div>
           </div>
           <div class="check-box">
             <div class="check-top"><span class="check-label"><span class="dot"></span>语言与指纹隔离</span></div>

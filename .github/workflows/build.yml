@@ -24,6 +24,11 @@ jobs:
           bash -n docker/claude-sandbox/start.sh
           bash -n docker/claude-sandbox/verify.sh
           python3 -m py_compile docker/claude-sandbox/proxy-gate/vless_to_xray.py
+      - name: Smoke test zeroleak.sh proxy regex
+        run: |
+          out=$(bash scripts/zeroleak.sh --mode check --proxy socks5://127.0.0.1:1 2>&1 || true)
+          echo "$out"
+          echo "$out" | grep -q "Proxy port offline"
       - name: Check UI JS syntax
         run: |
           python3 -c '

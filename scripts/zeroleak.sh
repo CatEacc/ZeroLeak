@@ -25,7 +25,8 @@ done
 if [[ ! "$NAME" =~ ^[a-zA-Z0-9_-]{1,40}$ ]]; then
   echo "[ERR] Invalid profile name: $NAME"; exit 1
 fi
-if [[ ! "$PROXY" =~ ^(http|https|socks5|socks5h)://([^/@[:space:]]+@)?[a-zA-Z0-9.\[\]:-]+$ ]]; then
+PROXY_RE='^(http|https|socks5|socks5h)://([^/@[:space:]]+@)?[][a-zA-Z0-9.:-]+$'
+if [[ ! "$PROXY" =~ $PROXY_RE ]]; then
   echo "[ERR] Invalid proxy URL: $PROXY"; exit 1
 fi
 if [[ "$MODE" == "browser" && "$PROXY" == *"@"* ]]; then
@@ -167,11 +168,19 @@ if [[ "$MODE" == "check" ]]; then
 fi
 
 if [[ "$MODE" == "terminal" ]]; then
+  HTTP_PROXY_URL="$PROXY"
+  if [[ "$HTTP_PROXY_URL" =~ ^socks5h?:// ]]; then
+    HTTP_PROXY_URL="http://${HTTP_PROXY_URL#*://}"
+  fi
+  if ! curl -sS --max-time 4 -o /dev/null --proxy "$HTTP_PROXY_URL" "https://claude.ai/" 2>/dev/null; then
+    echo "[ERR] HTTP proxy probe failed on ${HTTP_PROXY_URL}. Claude Code requires an HTTP proxy (v2rayN 10808 / Clash 7897 mixed ports support HTTP)."
+    exit 1
+  fi
   echo ""
-  echo "Launching isolated subshell with HTTP_PROXY/HTTPS_PROXY/ALL_PROXY=${CURL_PROXY}, TZ=${TZ_VAL}..."
-  exec env HTTP_PROXY="$CURL_PROXY" HTTPS_PROXY="$CURL_PROXY" ALL_PROXY="$CURL_PROXY" \
-    http_proxy="$CURL_PROXY" https_proxy="$CURL_PROXY" all_proxy="$CURL_PROXY" \
-    NO_PROXY="localhost,127.0.0.1" TZ="$TZ_VAL" LANG="${LANG_VAL}.UTF-8" \
+  echo "Launching isolated subshell with HTTP(S)_PROXY=${HTTP_PROXY_URL}, ALL_PROXY=${CURL_PROXY}, NODE_USE_ENV_PROXY=1, TZ=${TZ_VAL}..."
+  exec env HTTP_PROXY="$HTTP_PROXY_URL" HTTPS_PROXY="$HTTP_PROXY_URL" ALL_PROXY="$CURL_PROXY" \
+    http_proxy="$HTTP_PROXY_URL" https_proxy="$HTTP_PROXY_URL" all_proxy="$CURL_PROXY" \
+    NODE_USE_ENV_PROXY=1 NO_PROXY="localhost,127.0.0.1" TZ="$TZ_VAL" LANG="${LANG_VAL}.UTF-8" \
     "${SHELL:-/bin/bash}"
 fi
 
@@ -196,9 +205,10 @@ if [[ -z "$CHROME_BIN" ]]; then
   echo "[ERR] No Chrome/Edge/Brave binary found."; exit 1
 fi
 
+CHROME_PROXY="${PROXY/#socks5h:\/\//socks5://}"
 TZ="$TZ_VAL" "$CHROME_BIN" \
   --user-data-dir="$PROFILE_DIR" \
-  --proxy-server="$PROXY" \
+  --proxy-server="$CHROME_PROXY" \
   --lang="$LANG_VAL" \
   --force-webrtc-ip-handling-policy=disable_non_proxied_udp \
   --disable-features=WebRtcHideLocalIpsWithMdns \

@@ -768,7 +768,7 @@ namespace ZeroLeak
             long ms = 0, ms2Api = 0, ms1 = 0, ms2 = 0;
             string raw = "", raw2 = "", s1 = "", s2 = "";
 
-            Thread tIp1 = new Thread((ThreadStart)delegate { try { raw = RunCurl(p.proxy, "http://ip-api.com/json/?fields=status,country,countryCode,city,timezone,isp,org,as,hosting,proxy,query", 8, false, out code, out ms); } catch { code = -1; } });
+            Thread tIp1 = new Thread((ThreadStart)delegate { try { raw = RunCurl(p.proxy, "http://ip-api.com/json/?fields=status,country,countryCode,city,timezone,offset,isp,org,as,hosting,proxy,query", 8, false, out code, out ms); } catch { code = -1; } });
             Thread tIp2 = new Thread((ThreadStart)delegate { try { raw2 = RunCurl(p.proxy, "https://api.ipapi.is/", 8, false, out code2, out ms2Api); } catch { code2 = -1; } });
             Thread tClaude = new Thread((ThreadStart)delegate { try { s1 = RunCurl(p.proxy, "https://claude.ai/", 6, true, out c1, out ms1); } catch { c1 = -1; } });
             Thread tGpt = new Thread((ThreadStart)delegate { try { s2 = RunCurl(p.proxy, "https://chatgpt.com/", 6, true, out c2, out ms2); } catch { c2 = -1; } });
@@ -843,13 +843,23 @@ namespace ZeroLeak
                     value = res.exitIp + " · " + purityLabel,
                     detail = string.Format("{0} {1} | {2} ({3}ms)", res.country, res.city, res.isp, ms)
                 });
+                int localOffSec = (int)TimeZoneInfo.Local.GetUtcOffset(DateTime.UtcNow).TotalSeconds;
+                int exitOffSec = localOffSec;
+                if (ipData.ContainsKey("offset") && ipData["offset"] != null)
+                {
+                    try { exitOffSec = Convert.ToInt32(ipData["offset"]); } catch { }
+                }
+                bool tzMatches = (localOffSec == exitOffSec);
+                if (!tzMatches && res.overall == "pass") res.overall = "warn";
                 res.items.Add(new CheckItem
                 {
                     key = "tz",
-                    label = "时区自动对齐",
-                    status = "pass",
-                    value = res.timezone,
-                    detail = "启动时将自动注入 TZ=" + res.timezone + "，覆盖本机系统时区"
+                    label = "时区一致性核验",
+                    status = tzMatches ? "pass" : "warn",
+                    value = tzMatches ? res.timezone : (res.timezone + " (与本机不符)"),
+                    detail = tzMatches
+                        ? "本机 Windows 时区与出口 IP 时区一致"
+                        : "Windows 版 Chrome 不读 TZ 变量，请将系统时区改为出口一致，或改用模式 B (Docker 沙箱)"
                 });
                 res.items.Add(new CheckItem
                 {
@@ -926,13 +936,15 @@ namespace ZeroLeak
                 url = parsedUrl.AbsoluteUri;
             }
 
+            string chromeProxy = p.proxy.StartsWith("socks5h://", StringComparison.OrdinalIgnoreCase)
+                ? "socks5://" + p.proxy.Substring("socks5h://".Length)
+                : p.proxy;
             ProcessStartInfo psi = new ProcessStartInfo();
             psi.FileName = exe;
             psi.Arguments = string.Format(
                 "--user-data-dir=\"{0}\" --proxy-server=\"{1}\" --lang={2} --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-features=WebRtcHideLocalIpsWithMdns --disable-quic --no-first-run --no-default-browser-check \"{3}\"",
-                profileDir, p.proxy, lang, url);
+                profileDir, chromeProxy, lang, url);
             psi.UseShellExecute = false;
-            psi.EnvironmentVariables["TZ"] = tz;
             Process.Start(psi);
             return null;
         }
@@ -951,30 +963,45 @@ namespace ZeroLeak
             string curlProxy = p.proxy.StartsWith("socks5://", StringComparison.OrdinalIgnoreCase)
                 ? "socks5h://" + p.proxy.Substring("socks5://".Length)
                 : p.proxy;
+            string httpProxy = p.proxy.StartsWith("socks5h://", StringComparison.OrdinalIgnoreCase)
+                ? "http://" + p.proxy.Substring("socks5h://".Length)
+                : (p.proxy.StartsWith("socks5://", StringComparison.OrdinalIgnoreCase)
+                    ? "http://" + p.proxy.Substring("socks5://".Length)
+                    : p.proxy);
+
+            int hpCode; long hpMs;
+            RunCurl(httpProxy, "https://claude.ai/", 4, true, out hpCode, out hpMs);
+            if (hpCode != 0)
+            {
+                return string.Format("当前端口不支持 HTTP 代理 ({0})，Claude Code 仅支持 HTTP 代理，请在 v2rayN (10808) 或 Clash (7897) 使用混合端口", httpProxy);
+            }
 
             string staticBannerCmd =
                 "$Host.UI.RawUI.WindowTitle = 'ZeroLeak CLI · ' + $env:ZL_PROFILE_NAME; " +
                 "Write-Host '========================================================' -ForegroundColor DarkGray; " +
                 "Write-Host '  ZeroLeak Isolated AI CLI Terminal' -ForegroundColor White; " +
                 "Write-Host ('  Profile : ' + $env:ZL_PROFILE_NAME) -ForegroundColor Gray; " +
-                "Write-Host ('  Proxy   : ' + $env:ZL_PROXY) -ForegroundColor Gray; " +
+                "Write-Host ('  HTTP(S) : ' + $env:ZL_HTTP_PROXY) -ForegroundColor Gray; " +
+                "Write-Host ('  SOCKS   : ' + $env:ZL_PROXY) -ForegroundColor Gray; " +
                 "Write-Host ('  Timezone: ' + $env:ZL_TZ) -ForegroundColor Gray; " +
                 "Write-Host '========================================================' -ForegroundColor DarkGray; " +
-                "Write-Host 'Ready for: claude / codex / gemini (env isolated to this window only)' -ForegroundColor Green";
+                "Write-Host 'Ready for: claude / codex / gemini (HTTP_PROXY + NODE_USE_ENV_PROXY=1 isolated)' -ForegroundColor Green";
 
             ProcessStartInfo psi = new ProcessStartInfo();
             psi.FileName = "powershell.exe";
             psi.Arguments = "-NoExit -Command \"" + staticBannerCmd + "\"";
             psi.UseShellExecute = false;
             psi.EnvironmentVariables["ZL_PROFILE_NAME"] = p.name ?? "";
+            psi.EnvironmentVariables["ZL_HTTP_PROXY"] = httpProxy;
             psi.EnvironmentVariables["ZL_PROXY"] = curlProxy;
             psi.EnvironmentVariables["ZL_TZ"] = tz;
-            psi.EnvironmentVariables["HTTP_PROXY"] = curlProxy;
-            psi.EnvironmentVariables["HTTPS_PROXY"] = curlProxy;
+            psi.EnvironmentVariables["HTTP_PROXY"] = httpProxy;
+            psi.EnvironmentVariables["HTTPS_PROXY"] = httpProxy;
             psi.EnvironmentVariables["ALL_PROXY"] = curlProxy;
-            psi.EnvironmentVariables["http_proxy"] = curlProxy;
-            psi.EnvironmentVariables["https_proxy"] = curlProxy;
+            psi.EnvironmentVariables["http_proxy"] = httpProxy;
+            psi.EnvironmentVariables["https_proxy"] = httpProxy;
             psi.EnvironmentVariables["all_proxy"] = curlProxy;
+            psi.EnvironmentVariables["NODE_USE_ENV_PROXY"] = "1";
             psi.EnvironmentVariables["NO_PROXY"] = "localhost,127.0.0.1";
             psi.EnvironmentVariables["TZ"] = tz;
             psi.EnvironmentVariables["LANG"] = lang;
