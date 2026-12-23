@@ -124,7 +124,7 @@ if (-not $info -or $info.status -ne "success") {
     Write-Host "[PASS] 4. 语言对齐: $lang (原生浏览器内核，不魔改硬件指纹)" -ForegroundColor Green
 }
 
-Write-Host "[PASS] 5. WebRTC 防漏: 强制 disable_non_proxied_udp + 禁 mDNS" -ForegroundColor Green
+Write-Host "[PASS] 5. WebRTC 防漏: 强制 disable_non_proxied_udp + 禁 QUIC" -ForegroundColor Green
 
 # 6. AI Reachability
 $cCode = curl.exe -sS -o NUL -w "%{http_code}" --max-time 6 --proxy $curlProxy "https://claude.ai/"
@@ -172,7 +172,7 @@ New-Item -ItemType Directory -Force -Path $profileDir | Out-Null
 $chromeProxy = if ($Proxy -match '^socks5h://') { $Proxy -replace '^socks5h://', 'socks5://' } else { $Proxy }
 $psi = New-Object System.Diagnostics.ProcessStartInfo
 $psi.FileName = $exe
-$psi.Arguments = "--user-data-dir=`"$profileDir`" --proxy-server=`"$chromeProxy`" --lang=$lang --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-features=WebRtcHideLocalIpsWithMdns --disable-quic --no-first-run --no-default-browser-check `"$Url`""
+$psi.Arguments = "--user-data-dir=`"$profileDir`" --proxy-server=`"$chromeProxy`" --lang=$lang --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic --no-first-run --no-default-browser-check `"$Url`""
 $psi.UseShellExecute = $false
 $psi.EnvironmentVariables["TZ"] = $tz
 [System.Diagnostics.Process]::Start($psi) | Out-Null

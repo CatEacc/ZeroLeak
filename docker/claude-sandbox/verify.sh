@@ -83,9 +83,19 @@ fi
 echo ""
 
 echo "[4/5] 检测沙箱出口 IP 与运营商..."
-ORG=$(docker exec claude-proxy-gate curl -s --proxy http://127.0.0.1:10809 --max-time 10 https://ipinfo.io/org 2>/dev/null || true)
-if [[ -n "$ORG" ]]; then
-    echo "  [通过] 出口运营商：${ORG}"
+IPINFO_JSON=$(docker exec claude-proxy-gate curl -fsS --proxy http://127.0.0.1:10809 --max-time 10 https://ipinfo.io/json 2>/dev/null || true)
+if [[ -n "$IPINFO_JSON" ]]; then
+    IP_COUNTRY=$(printf '%s' "$IPINFO_JSON" | python3 -c 'import sys,json; d=json.load(sys.stdin); print(d.get("country",""))' 2>/dev/null || true)
+    IP_SUMMARY=$(printf '%s' "$IPINFO_JSON" | python3 -c 'import sys,json; d=json.load(sys.stdin); print(f"{d.get(\"ip\",\"\")} | 地区：{d.get(\"country\",\"\")} | 运营商：{d.get(\"org\",\"\")}")' 2>/dev/null || true)
+    if [[ "$IP_COUNTRY" == "CN" ]]; then
+        echo "  [失败] 检测到出口落在中国大陆 (${IP_SUMMARY})！模式 [2] 请切全局或改用模式 [1]"
+        ALL_OK=0
+    elif [[ -n "$IP_SUMMARY" ]]; then
+        echo "  [通过] 出口 IP：${IP_SUMMARY}"
+    else
+        echo "  [失败] 出口返回内容异常，请检查节点链接是否有效"
+        ALL_OK=0
+    fi
 else
     echo "  [失败] 无法通过容器内代理访问海外网络，请检查节点链接是否有效"
     ALL_OK=0
@@ -93,9 +103,14 @@ fi
 echo ""
 
 echo "[5/5] 检测国内测速站视角（验证国内网站也看不到真实宽带）..."
-CN_PROBE=$(docker exec claude-proxy-gate curl -s --proxy http://127.0.0.1:10809 --max-time 10 https://myip.ipip.net 2>/dev/null || true)
+CN_PROBE=$(docker exec claude-proxy-gate curl -fsS --proxy http://127.0.0.1:10809 --max-time 10 https://myip.ipip.net 2>/dev/null || true)
 if [[ -n "$CN_PROBE" ]]; then
-    echo "  [通过] ${CN_PROBE}"
+    if [[ "$CN_PROBE" == *"中国"* && "$CN_PROBE" != *"香港"* && "$CN_PROBE" != *"澳门"* && "$CN_PROBE" != *"台湾"* ]]; then
+        echo "  [失败] 国内探针命中大陆 IP：${CN_PROBE}（模式 [2] 请将宿主机代理切为全局或改用模式 [1]）"
+        ALL_OK=0
+    else
+        echo "  [通过] ${CN_PROBE}"
+    fi
 else
     echo "  [提示] 国内探针超时，不影响海外使用"
 fi

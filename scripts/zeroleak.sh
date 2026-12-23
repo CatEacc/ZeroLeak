@@ -156,7 +156,7 @@ else
   echo "[WARN] 3. Timezone fallback: ${TZ_VAL} (IP lookup failed)"
   echo "[WARN] 4. Language fallback: ${LANG_VAL} (IP lookup failed)"
 fi
-echo "[PASS] 5. WebRTC leak guard: disable_non_proxied_udp + no mDNS"
+echo "[PASS] 5. WebRTC leak guard: disable_non_proxied_udp + disable QUIC"
 
 # 6. AI Reachability
 C_CODE=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 6 --proxy "$CURL_PROXY" "https://claude.ai/" || echo "000")
@@ -211,7 +211,6 @@ TZ="$TZ_VAL" "$CHROME_BIN" \
   --proxy-server="$CHROME_PROXY" \
   --lang="$LANG_VAL" \
   --force-webrtc-ip-handling-policy=disable_non_proxied_udp \
-  --disable-features=WebRtcHideLocalIpsWithMdns \
   --disable-quic \
   --no-first-run --no-default-browser-check \
   "$URL" >/dev/null 2>&1 &

@@ -48,6 +48,7 @@ P_PORT="10808"
 if [[ "$MODE" == "1" ]]; then
     read -rp "请粘贴 vless:// 节点链接: " V_URI
 else
+    echo "[注意] 模式 [2] 会继承宿主机代理软件的分流规则，请务必先切为全局模式；否则强烈建议选模式 [1]！"
     read -rp "请输入本机代理混合端口 (回车默认 10808): " P_PORT
     P_PORT="${P_PORT:-10808}"
 fi
@@ -73,5 +74,5 @@ if [[ "$UPDATE_BROWSER" -eq 1 ]]; then
 fi
 
 echo "[1/2] 正在启动双容器零泄露沙箱..."
-docker compose up -d --build
+docker compose up -d --build --force-recreate
 echo "[2/2] 启动完成！请在浏览器打开: http://127.0.0.1:${UI_PORT}"

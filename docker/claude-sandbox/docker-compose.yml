@@ -33,6 +33,7 @@ services:
     depends_on:
       proxy-gate:
         condition: service_healthy
+        restart: true
     shm_size: "1gb"
     environment:
       - PUID=1000
