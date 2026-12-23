@@ -1,5 +1,19 @@
 #!/usr/bin/env python3
-import json, sys, urllib.parse
+import ipaddress, json, socket, sys, urllib.parse
+
+def resolve_ipv4(host: str, port: int) -> str:
+    try:
+        ipaddress.ip_address(host)
+        return host
+    except ValueError:
+        pass
+    try:
+        infos = socket.getaddrinfo(host, port, socket.AF_INET, socket.SOCK_STREAM)
+        if infos:
+            return infos[0][4][0]
+    except OSError:
+        pass
+    return host
 
 def main():
     uri = sys.argv[1].strip()
@@ -8,10 +22,13 @@ def main():
     u = urllib.parse.urlparse(uri)
     uid = u.username
     host = u.hostname
+    if not uid or not host:
+        raise SystemExit("Invalid vless:// URI: missing UUID or host.")
     port = u.port or 443
     qs = urllib.parse.parse_qs(u.query)
     get = lambda k, d="": (qs.get(k) or [d])[0]
 
+    resolved_ip = resolve_ipv4(host, port)
     net = get("type", "tcp")
     sec = get("security", "none")
     flow = get("flow", "")
@@ -61,7 +78,7 @@ def main():
             {
                 "tag": "proxy",
                 "protocol": "vless",
-                "settings": {"vnext": [{"address": host, "port": port, "users": [user_obj]}]},
+                "settings": {"vnext": [{"address": resolved_ip, "port": port, "users": [user_obj]}]},
                 "streamSettings": stream,
             },
             {"tag": "block", "protocol": "blackhole", "settings": {}},
@@ -78,7 +95,7 @@ def main():
 
     with open("/tmp/xray.json", "w", encoding="utf-8") as f:
         json.dump(cfg, f, indent=2)
-    print(f"{host} {port}")
+    print(f"{host} {resolved_ip} {port}")
 
 if __name__ == "__main__":
     main()

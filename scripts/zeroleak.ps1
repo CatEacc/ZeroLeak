@@ -15,7 +15,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 if ($Name -notmatch '^[a-zA-Z0-9_-]{1,40}$') { throw "Invalid profile name: $Name" }
-if ($Proxy -notmatch '^(http|https|socks5|socks5h)://[a-zA-Z0-9.\[\]:-]+$') { throw "Invalid proxy format: $Proxy" }
+if ($Proxy -notmatch '^(http|https|socks5|socks5h)://([^/@\s]+@)?[a-zA-Z0-9.\[\]:-]+$') { throw "Invalid proxy format: $Proxy" }
 
 $curlProxy = if ($Proxy -match '^socks5://') { $Proxy -replace '^socks5://', 'socks5h://' } else { $Proxy }
 $u = [Uri]$Proxy
@@ -75,16 +75,37 @@ if (-not $ok) {
 }
 Write-Host "[PASS] 1. 代理端口在线: $($u.Host):$($u.Port)" -ForegroundColor Green
 
-# 2. Exit IP Purity & Timezone
-$raw = curl.exe -sS --max-time 8 --proxy $curlProxy "http://ip-api.com/json/?fields=status,country,countryCode,city,timezone,isp,hosting,proxy,query"
-$info = $raw | ConvertFrom-Json
-if ($info.status -ne "success") {
+# 2. Exit IP Purity (ip-api.com + ipapi.is dual-DB cross-check) & Timezone
+$info = $null
+try {
+    $raw = curl.exe -sS --max-time 8 --proxy $curlProxy "http://ip-api.com/json/?fields=status,country,countryCode,city,timezone,isp,hosting,proxy,query"
+    if ($raw -and $raw.Trim().StartsWith("{")) {
+        $info = $raw | ConvertFrom-Json
+    }
+} catch {}
+
+if (-not $info -or $info.status -ne "success") {
     Write-Host "[WARN] 2. 出口 IP 体检超时，请检查代理节点是否通外网" -ForegroundColor Yellow
     $tz = "America/Los_Angeles"
     $lang = "en-US"
+    Write-Host "[WARN] 3. 时区兜底默认: $tz (出口 IP 查询失败)" -ForegroundColor Yellow
+    Write-Host "[WARN] 4. 语言兜底默认: $lang (出口 IP 查询失败)" -ForegroundColor Yellow
 } else {
-    $isRes = (-not $info.hosting) -and (-not $info.proxy)
-    $tag = if ($isRes) { "原生住宅/ISP" } else { "机房/代理段" }
+    $isRes1 = (-not $info.hosting) -and (-not $info.proxy)
+    $isRes = $isRes1
+    $dbNote = "ip-api"
+    try {
+        $raw2 = curl.exe -sS --max-time 6 --proxy $curlProxy "https://api.ipapi.is/?q=$($info.query)"
+        if ($raw2 -and $raw2.Trim().StartsWith("{")) {
+            $info2 = $raw2 | ConvertFrom-Json
+            if ($null -ne $info2.is_datacenter -or $null -ne $info2.is_proxy -or $null -ne $info2.is_vpn) {
+                $isRes2 = (-not $info2.is_datacenter) -and (-not $info2.is_proxy) -and (-not $info2.is_vpn)
+                $isRes = $isRes1 -and $isRes2
+                $dbNote = "ip-api+ipapi.is"
+            }
+        }
+    } catch {}
+    $tag = if ($isRes) { "原生住宅/ISP ($dbNote)" } else { "机房/代理段 ($dbNote)" }
     $color = if ($isRes) { "Green" } else { "Yellow" }
     Write-Host "[$(if($isRes){'PASS'}else{'WARN'})] 2. 出口 IP: $($info.query) | $tag | $($info.country) $($info.city) | $($info.isp)" -ForegroundColor $color
     $tz = $info.timezone

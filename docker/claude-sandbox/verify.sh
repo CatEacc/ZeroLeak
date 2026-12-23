@@ -49,7 +49,7 @@ printf "  %s──────────────────────�
 
 ALL_OK=1
 
-echo "[1/4] 检查双容器运行状态..."
+echo "[1/5] 检查双容器运行状态..."
 GATE_ST=$(docker inspect -f "{{.State.Status}}" claude-proxy-gate 2>/dev/null || echo "stopped")
 BOX_ST=$(docker inspect -f "{{.State.Status}}" claude-sandbox-browser 2>/dev/null || echo "stopped")
 if [[ "$GATE_ST" == "running" && "$BOX_ST" == "running" ]]; then
@@ -60,7 +60,7 @@ else
 fi
 echo ""
 
-echo "[2/4] 测试物理断网锁（强行绕过代理直连 1.1.1.1，必须被掐死）..."
+echo "[2/5] 测试物理断网锁（强行绕过代理直连 1.1.1.1，必须被掐死）..."
 docker exec claude-proxy-gate curl -s --noproxy "*" --max-time 3 https://1.1.1.1 >/dev/null 2>&1
 DIRECT_CODE=$?
 if [[ "$DIRECT_CODE" -eq 28 || "$DIRECT_CODE" -eq 7 ]]; then
@@ -71,7 +71,18 @@ else
 fi
 echo ""
 
-echo "[3/4] 检测沙箱出口 IP 与运营商..."
+echo "[3/5] 测试内置 DNS 断网锁（直查 127.0.0.11:53，必须被掐死）..."
+DNS_OUT=$(docker exec claude-proxy-gate dig +time=2 +tries=1 @127.0.0.11 example.com +short 2>/dev/null)
+DNS_CODE=$?
+if [[ "$DNS_CODE" -ne 0 || -z "$DNS_OUT" ]]; then
+    echo "  [通过] Docker 内置 DNS 已被 iptables 物理拦截 (0 域名泄露)"
+else
+    echo "  [失败] 检测到内置 DNS 泄露响应: ${DNS_OUT}"
+    ALL_OK=0
+fi
+echo ""
+
+echo "[4/5] 检测沙箱出口 IP 与运营商..."
 ORG=$(docker exec claude-proxy-gate curl -s --proxy http://127.0.0.1:10809 --max-time 10 https://ipinfo.io/org 2>/dev/null || true)
 if [[ -n "$ORG" ]]; then
     echo "  [通过] 出口运营商：${ORG}"
@@ -81,7 +92,7 @@ else
 fi
 echo ""
 
-echo "[4/4] 检测国内测速站视角（验证国内网站也看不到真实宽带）..."
+echo "[5/5] 检测国内测速站视角（验证国内网站也看不到真实宽带）..."
 CN_PROBE=$(docker exec claude-proxy-gate curl -s --proxy http://127.0.0.1:10809 --max-time 10 https://myip.ipip.net 2>/dev/null || true)
 if [[ -n "$CN_PROBE" ]]; then
     echo "  [通过] ${CN_PROBE}"
