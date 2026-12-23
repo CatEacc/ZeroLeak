@@ -99,6 +99,8 @@ chmod +x start.sh && ./start.sh
 
 平时不用时，Windows 双击 `stop.bat`（Mac/Linux 跑 `docker compose down`）就能停掉省内存。你的 Claude 登录 Cookie 保存在 Docker 命名卷里，下次双击 `start.bat` 秒开免重登。
 
+> **重启提示**：浏览器容器与守门员容器共享同一网络命名空间，**切勿单独重启 `claude-proxy-gate`**（否则浏览器容器会处于安全断网状态）；需要重启时请直接双击 `stop.bat` 再双击 `start.bat`（或执行 `docker compose down && docker compose up -d`）一起重建。
+
 ---
 
 ## 第 5 步：一键中文验真（确认 0 泄露）
@@ -106,7 +108,7 @@ chmod +x start.sh && ./start.sh
 1. **直接跑一键验收脚本（最省事）**：
    - **Windows**：在 `docker/claude-sandbox/` 目录直接双击 **`verify.bat`**；
    - **macOS / Linux**：运行 `bash verify.sh`。
-   - 脚本会自动完成 4 项中文体检：容器在线状态 -> 物理断网锁强行直连 `1.1.1.1` 必须被掐死（`exit 28`）-> 代理出口 IP/ASN 验真 -> 国内探针同步只显海外节点 IP。
+   - 脚本会自动完成 5 项中文体检：容器在线状态 -> 物理断网锁强行直连 `1.1.1.1` 必须被掐死（`exit 28`）-> Docker 内置 DNS `127.0.0.11` 必须被全端口封死 -> 代理出口 IP/ASN 验真 -> 国内探针同步只显海外节点 IP。
 2. **浏览器直观复核**：在沙箱里的浏览器新开标签页访问 `https://cateacc.github.io/check.html`（多出口对比 + IPv6 泄露体检）或 `https://myip.ipip.net`。用模式 `[1]`（内置 Xray）时，海外与国内方向测出来的都只有你那一个美国节点 IP，绝不会出现家里宽带 IP。
 3. **手动单行命令复测物理断网锁（可选）**：
 

@@ -107,7 +107,7 @@ namespace ZeroLeak
 
     internal static class Program
     {
-        private const string AppVersion = "v0.1.0";
+        private const string AppVersion = "v0.2.0";
         private static readonly Regex SafeIdRe = new Regex("^[a-zA-Z0-9_-]{1,40}$", RegexOptions.Compiled);
         private static readonly Regex SafeProxyRe = new Regex("^(http|https|socks5|socks5h)://[a-zA-Z0-9.\\[\\]:-]+$", RegexOptions.Compiled);
         private static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
@@ -768,10 +768,10 @@ namespace ZeroLeak
             long ms = 0, ms2Api = 0, ms1 = 0, ms2 = 0;
             string raw = "", raw2 = "", s1 = "", s2 = "";
 
-            Thread tIp1 = new Thread((ThreadStart)delegate { raw = RunCurl(p.proxy, "http://ip-api.com/json/?fields=status,country,countryCode,city,timezone,isp,org,as,hosting,proxy,query", 8, false, out code, out ms); });
-            Thread tIp2 = new Thread((ThreadStart)delegate { raw2 = RunCurl(p.proxy, "https://api.ipapi.is/", 8, false, out code2, out ms2Api); });
-            Thread tClaude = new Thread((ThreadStart)delegate { s1 = RunCurl(p.proxy, "https://claude.ai/", 6, true, out c1, out ms1); });
-            Thread tGpt = new Thread((ThreadStart)delegate { s2 = RunCurl(p.proxy, "https://chatgpt.com/", 6, true, out c2, out ms2); });
+            Thread tIp1 = new Thread((ThreadStart)delegate { try { raw = RunCurl(p.proxy, "http://ip-api.com/json/?fields=status,country,countryCode,city,timezone,isp,org,as,hosting,proxy,query", 8, false, out code, out ms); } catch { code = -1; } });
+            Thread tIp2 = new Thread((ThreadStart)delegate { try { raw2 = RunCurl(p.proxy, "https://api.ipapi.is/", 8, false, out code2, out ms2Api); } catch { code2 = -1; } });
+            Thread tClaude = new Thread((ThreadStart)delegate { try { s1 = RunCurl(p.proxy, "https://claude.ai/", 6, true, out c1, out ms1); } catch { c1 = -1; } });
+            Thread tGpt = new Thread((ThreadStart)delegate { try { s2 = RunCurl(p.proxy, "https://chatgpt.com/", 6, true, out c2, out ms2); } catch { c2 = -1; } });
             tIp1.IsBackground = true; tIp2.IsBackground = true; tClaude.IsBackground = true; tGpt.IsBackground = true;
             tIp1.Start(); tIp2.Start(); tClaude.Start(); tGpt.Start();
             tIp1.Join(); tIp2.Join(); tClaude.Join(); tGpt.Join();

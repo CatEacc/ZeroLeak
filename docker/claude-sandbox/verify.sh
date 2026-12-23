@@ -41,7 +41,7 @@ BANNER
 
 echo ""
 print_cateacc_logo
-printf "  %s猫e/acc (CatEacc)%s · ZeroLeak Docker 双容器物理断网锁一键验收 %sv0.1.0%s\n" "${B}${ESC}[38;2;57;208;216m" "$R" "${B}${ESC}[38;2;245;197;66m" "$R"
+printf "  %s猫e/acc (CatEacc)%s · ZeroLeak Docker 双容器物理断网锁一键验收 %sv0.2.0%s\n" "${B}${ESC}[38;2;57;208;216m" "$R" "${B}${ESC}[38;2;245;197;66m" "$R"
 printf "  %s──────────────────────────────────────────────────────────%s\n" "${ESC}[38;2;255;94;168m" "$R"
 printf "  %sGitHub:%s  %shttps://github.com/CatEacc/ZeroLeak%s\n" "${ESC}[38;2;121;192;255m" "$R" "${ESC}[38;2;88;166;255m" "$R"
 printf "  %sChannel:%s %shttps://t.me/CatCryptoMaster%s\n" "${ESC}[38;2;121;192;255m" "$R" "${ESC}[38;2;88;166;255m" "$R"
