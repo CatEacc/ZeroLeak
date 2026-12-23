@@ -554,7 +554,7 @@ namespace ZeroLeak
                 name = "ChatGPT / Codex 工作区",
                 proxy = "http://127.0.0.1:7897",
                 browser = "auto",
-                notes = "Clash Verge / Mihomo 默认混合端口 7897",
+                notes = "Clash / Mihomo 默认混合端口 7897",
                 lastStatus = "idle"
             });
             WriteProfiles(defaults);
@@ -715,6 +715,27 @@ namespace ZeroLeak
             }
         }
 
+        private static bool CheckProxyPortAlive(string proxyUrl, out string host, out int port)
+        {
+            host = "127.0.0.1";
+            port = 0;
+            try
+            {
+                Uri u = new Uri(proxyUrl);
+                host = u.Host;
+                port = u.Port;
+                using (TcpClient tc = new TcpClient())
+                {
+                    IAsyncResult ar = tc.BeginConnect(host, port, null, null);
+                    return ar.AsyncWaitHandle.WaitOne(1500, false) && tc.Connected;
+                }
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         private static InspectResult RunSixPointInspection(Profile p)
         {
             InspectResult res = new InspectResult();
@@ -724,21 +745,9 @@ namespace ZeroLeak
             res.overall = "pass";
 
             // 1. Proxy Port Alive
-            bool portOk = false;
-            string host = "127.0.0.1";
-            int port = 0;
-            try
-            {
-                Uri u = new Uri(p.proxy);
-                host = u.Host;
-                port = u.Port;
-                using (TcpClient tc = new TcpClient())
-                {
-                    IAsyncResult ar = tc.BeginConnect(host, port, null, null);
-                    portOk = ar.AsyncWaitHandle.WaitOne(1500, false) && tc.Connected;
-                }
-            }
-            catch { portOk = false; }
+            string host;
+            int port;
+            bool portOk = CheckProxyPortAlive(p.proxy, out host, out port);
 
             if (!portOk)
             {
@@ -747,25 +756,32 @@ namespace ZeroLeak
                 res.items.Add(new CheckItem { key = "purity", label = "出口 IP 纯净度", status = "fail", value = "未检测", detail = "请先启动 Clash / v2rayN 并确认端口一致" });
                 res.items.Add(new CheckItem { key = "tz", label = "时区自动对齐", status = "fail", value = "未对齐", detail = "等待代理连通后自动匹配出口 IANA 时区" });
                 res.items.Add(new CheckItem { key = "lang", label = "语言与指纹隔离", status = "warn", value = "待同步", detail = "原生内核隔离模式（不魔改 Canvas/WebGL）" });
-                res.items.Add(new CheckItem { key = "webrtc", label = "WebRTC 防漏策略", status = "pass", value = "已锁定", detail = "启动强制注入 disable_non_proxied_udp" });
+                res.items.Add(new CheckItem { key = "webrtc", label = "WebRTC 防漏策略", status = "pass", value = "已锁定", detail = "启动强制注入 disable_non_proxied_udp + 禁 QUIC" });
                 res.items.Add(new CheckItem { key = "ai", label = "AI 官网可达性", status = "fail", value = "不可达", detail = "本地代理端口离线" });
                 return res;
             }
 
             res.items.Add(new CheckItem { key = "proxy", label = "代理端口存活", status = "pass", value = host + ":" + port, detail = "本地代理通道在线，DNS 通过代理远程解析" });
 
-            // 2. Exit IP Purity & ISP (ip-api.com + ipapi.is dual check to avoid false hosting flags on residential ISPs)
-            int code;
-            long ms;
-            string raw = RunCurl(p.proxy, "http://ip-api.com/json/?fields=status,country,countryCode,city,timezone,isp,org,as,hosting,proxy,query", 8, false, out code, out ms);
-            Dictionary<string, object> ipData = null;
-            try { if (code == 0 && raw.StartsWith("{")) ipData = Json.Deserialize<Dictionary<string, object>>(raw); } catch { }
+            // 2 & 6. Run 4 network probes in parallel (ip-api.com, ipapi.is, claude.ai, chatgpt.com)
+            int code = -1, code2 = -1, c1 = -1, c2 = -1;
+            long ms = 0, ms2Api = 0, ms1 = 0, ms2 = 0;
+            string raw = "", raw2 = "", s1 = "", s2 = "";
 
-            int code2;
-            long ms2Api;
-            string raw2 = RunCurl(p.proxy, "https://api.ipapi.is/", 8, false, out code2, out ms2Api);
+            Thread tIp1 = new Thread((ThreadStart)delegate { raw = RunCurl(p.proxy, "http://ip-api.com/json/?fields=status,country,countryCode,city,timezone,isp,org,as,hosting,proxy,query", 8, false, out code, out ms); });
+            Thread tIp2 = new Thread((ThreadStart)delegate { raw2 = RunCurl(p.proxy, "https://api.ipapi.is/", 8, false, out code2, out ms2Api); });
+            Thread tClaude = new Thread((ThreadStart)delegate { s1 = RunCurl(p.proxy, "https://claude.ai/", 6, true, out c1, out ms1); });
+            Thread tGpt = new Thread((ThreadStart)delegate { s2 = RunCurl(p.proxy, "https://chatgpt.com/", 6, true, out c2, out ms2); });
+            tIp1.IsBackground = true; tIp2.IsBackground = true; tClaude.IsBackground = true; tGpt.IsBackground = true;
+            tIp1.Start(); tIp2.Start(); tClaude.Start(); tGpt.Start();
+            tIp1.Join(); tIp2.Join(); tClaude.Join(); tGpt.Join();
+
+            JavaScriptSerializer localJson = new JavaScriptSerializer();
+            Dictionary<string, object> ipData = null;
+            try { if (code == 0 && raw.StartsWith("{")) ipData = localJson.Deserialize<Dictionary<string, object>>(raw); } catch { }
+
             Dictionary<string, object> ipapiIs = null;
-            try { if (code2 == 0 && raw2.StartsWith("{")) ipapiIs = Json.Deserialize<Dictionary<string, object>>(raw2); } catch { }
+            try { if (code2 == 0 && raw2.StartsWith("{")) ipapiIs = localJson.Deserialize<Dictionary<string, object>>(raw2); } catch { }
 
             if (ipData != null && ipData.ContainsKey("status") && Convert.ToString(ipData["status"]) == "success")
             {
@@ -782,10 +798,12 @@ namespace ZeroLeak
                 string purityLabel = (!hosting && !isProxy) ? "原生住宅/ISP" : "机房/代理段";
                 res.isResidential = !hosting && !isProxy;
 
-                // Cross-check with ipapi.is (authoritative ASN + Company type)
+                // Cross-check with ipapi.is (authoritative ASN + Company type + datacenter/proxy/vpn flags)
                 if (ipapiIs != null)
                 {
                     bool dc2 = ipapiIs.ContainsKey("is_datacenter") && Convert.ToBoolean(ipapiIs["is_datacenter"]);
+                    bool proxy2 = ipapiIs.ContainsKey("is_proxy") && Convert.ToBoolean(ipapiIs["is_proxy"]);
+                    bool vpn2 = ipapiIs.ContainsKey("is_vpn") && Convert.ToBoolean(ipapiIs["is_vpn"]);
                     string asnType = "";
                     string compType = "";
                     if (ipapiIs.ContainsKey("asn") && ipapiIs["asn"] is Dictionary<string, object>)
@@ -798,20 +816,20 @@ namespace ZeroLeak
                         Dictionary<string, object> compObj = (Dictionary<string, object>)ipapiIs["company"];
                         if (compObj.ContainsKey("type")) compType = Convert.ToString(compObj["type"]).ToLowerInvariant();
                     }
-                    if (asnType == "isp" && compType == "isp" && !dc2)
+                    if (dc2 || proxy2 || vpn2 || asnType == "hosting" || compType == "hosting")
+                    {
+                        res.isResidential = false;
+                        purityLabel = (proxy2 || vpn2) ? "代理/VPN 标记段" : "机房/IDC 段";
+                    }
+                    else if (asnType == "isp" && compType == "isp")
                     {
                         res.isResidential = true;
                         purityLabel = "双 ISP 原生家宽";
                     }
-                    else if ((asnType == "isp" || compType == "isp") && !dc2)
+                    else if (asnType == "isp" || compType == "isp")
                     {
                         res.isResidential = true;
                         purityLabel = "原生住宅/ISP";
-                    }
-                    else if (dc2 || asnType == "hosting" || compType == "hosting")
-                    {
-                        res.isResidential = false;
-                        purityLabel = "机房/IDC 段";
                     }
                 }
 
@@ -859,14 +877,10 @@ namespace ZeroLeak
                 label = "WebRTC 防漏策略",
                 status = "pass",
                 value = "强制禁用非代理 UDP",
-                detail = "启动参数锁定 disable_non_proxied_udp + 禁 mDNS 本地 IP 暴露"
+                detail = "启动参数锁定 disable_non_proxied_udp + 禁 mDNS + 禁 QUIC"
             });
 
             // 6. AI Reachability (claude.ai & chatgpt.com)
-            int c1; long ms1;
-            string s1 = RunCurl(p.proxy, "https://claude.ai/", 6, true, out c1, out ms1);
-            int c2; long ms2;
-            string s2 = RunCurl(p.proxy, "https://chatgpt.com/", 6, true, out c2, out ms2);
             bool claudeOk = (c1 == 0 && (s1 == "200" || s1 == "301" || s1 == "302" || s1 == "403"));
             bool gptOk = (c2 == 0 && (s2 == "200" || s2 == "301" || s2 == "302" || s2 == "403"));
             string aiStatus = (claudeOk && gptOk) ? "pass" : ((claudeOk || gptOk) ? "warn" : "fail");
@@ -888,6 +902,13 @@ namespace ZeroLeak
 
         private static string LaunchIsolatedBrowser(Profile p, string targetUrl)
         {
+            string pHost;
+            int pPort;
+            if (!CheckProxyPortAlive(p.proxy, out pHost, out pPort))
+            {
+                return string.Format("本地代理端口离线 ({0}:{1})，已拦截启动以防裸连暴露真实 IP", pHost, pPort);
+            }
+
             string exe = FindBrowserExe(p.browser);
             if (string.IsNullOrEmpty(exe)) return "未检测到系统 Chrome / Edge / Brave 浏览器";
             string profileDir = Path.Combine(_dataDir, "profiles", p.id);
@@ -895,12 +916,20 @@ namespace ZeroLeak
 
             string lang = string.IsNullOrEmpty(p.lastLang) ? "en-US" : p.lastLang;
             string tz = string.IsNullOrEmpty(p.lastTimezone) ? "America/Los_Angeles" : p.lastTimezone;
-            string url = (targetUrl != null && (targetUrl.StartsWith("https://") || targetUrl.StartsWith("http://"))) ? targetUrl : "https://claude.ai";
+            string url = "https://claude.ai";
+            Uri parsedUrl;
+            if (!string.IsNullOrEmpty(targetUrl)
+                && !Regex.IsMatch(targetUrl, "[\"'\\s]")
+                && Uri.TryCreate(targetUrl, UriKind.Absolute, out parsedUrl)
+                && (parsedUrl.Scheme == Uri.UriSchemeHttp || parsedUrl.Scheme == Uri.UriSchemeHttps))
+            {
+                url = parsedUrl.AbsoluteUri;
+            }
 
             ProcessStartInfo psi = new ProcessStartInfo();
             psi.FileName = exe;
             psi.Arguments = string.Format(
-                "--user-data-dir=\"{0}\" --proxy-server=\"{1}\" --lang={2} --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-features=WebRtcHideLocalIpsWithMdns --no-first-run --no-default-browser-check \"{3}\"",
+                "--user-data-dir=\"{0}\" --proxy-server=\"{1}\" --lang={2} --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-features=WebRtcHideLocalIpsWithMdns --disable-quic --no-first-run --no-default-browser-check \"{3}\"",
                 profileDir, p.proxy, lang, url);
             psi.UseShellExecute = false;
             psi.EnvironmentVariables["TZ"] = tz;
@@ -910,27 +939,36 @@ namespace ZeroLeak
 
         private static string LaunchIsolatedTerminal(Profile p)
         {
+            string pHost;
+            int pPort;
+            if (!CheckProxyPortAlive(p.proxy, out pHost, out pPort))
+            {
+                return string.Format("本地代理端口离线 ({0}:{1})，已拦截启动以防裸连暴露真实 IP", pHost, pPort);
+            }
+
             string tz = string.IsNullOrEmpty(p.lastTimezone) ? "America/Los_Angeles" : p.lastTimezone;
             string lang = string.IsNullOrEmpty(p.lastLang) ? "en-US.UTF-8" : p.lastLang + ".UTF-8";
             string curlProxy = p.proxy.StartsWith("socks5://", StringComparison.OrdinalIgnoreCase)
                 ? "socks5h://" + p.proxy.Substring("socks5://".Length)
                 : p.proxy;
 
-            string banner = string.Format(
-                "$Host.UI.RawUI.WindowTitle = 'ZeroLeak CLI · {0}'; " +
+            string staticBannerCmd =
+                "$Host.UI.RawUI.WindowTitle = 'ZeroLeak CLI · ' + $env:ZL_PROFILE_NAME; " +
                 "Write-Host '========================================================' -ForegroundColor DarkGray; " +
                 "Write-Host '  ZeroLeak Isolated AI CLI Terminal' -ForegroundColor White; " +
-                "Write-Host '  Profile : {0}' -ForegroundColor Gray; " +
-                "Write-Host '  Proxy   : {1}' -ForegroundColor Gray; " +
-                "Write-Host '  Timezone: {2}' -ForegroundColor Gray; " +
+                "Write-Host ('  Profile : ' + $env:ZL_PROFILE_NAME) -ForegroundColor Gray; " +
+                "Write-Host ('  Proxy   : ' + $env:ZL_PROXY) -ForegroundColor Gray; " +
+                "Write-Host ('  Timezone: ' + $env:ZL_TZ) -ForegroundColor Gray; " +
                 "Write-Host '========================================================' -ForegroundColor DarkGray; " +
-                "Write-Host 'Ready for: claude / codex / gemini (env isolated to this window only)' -ForegroundColor Green",
-                p.name.Replace("'", ""), curlProxy, tz);
+                "Write-Host 'Ready for: claude / codex / gemini (env isolated to this window only)' -ForegroundColor Green";
 
             ProcessStartInfo psi = new ProcessStartInfo();
             psi.FileName = "powershell.exe";
-            psi.Arguments = "-NoExit -Command \"" + banner + "\"";
+            psi.Arguments = "-NoExit -Command \"" + staticBannerCmd + "\"";
             psi.UseShellExecute = false;
+            psi.EnvironmentVariables["ZL_PROFILE_NAME"] = p.name ?? "";
+            psi.EnvironmentVariables["ZL_PROXY"] = curlProxy;
+            psi.EnvironmentVariables["ZL_TZ"] = tz;
             psi.EnvironmentVariables["HTTP_PROXY"] = curlProxy;
             psi.EnvironmentVariables["HTTPS_PROXY"] = curlProxy;
             psi.EnvironmentVariables["ALL_PROXY"] = curlProxy;

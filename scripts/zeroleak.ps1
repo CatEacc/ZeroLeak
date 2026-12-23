@@ -155,7 +155,7 @@ New-Item -ItemType Directory -Force -Path $profileDir | Out-Null
 
 $psi = New-Object System.Diagnostics.ProcessStartInfo
 $psi.FileName = $exe
-$psi.Arguments = "--user-data-dir=`"$profileDir`" --proxy-server=`"$Proxy`" --lang=$lang --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-features=WebRtcHideLocalIpsWithMdns --no-first-run --no-default-browser-check `"$Url`""
+$psi.Arguments = "--user-data-dir=`"$profileDir`" --proxy-server=`"$Proxy`" --lang=$lang --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-features=WebRtcHideLocalIpsWithMdns --disable-quic --no-first-run --no-default-browser-check `"$Url`""
 $psi.UseShellExecute = $false
 $psi.EnvironmentVariables["TZ"] = $tz
 [System.Diagnostics.Process]::Start($psi) | Out-Null

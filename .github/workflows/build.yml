@@ -17,8 +17,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Check zeroleak.sh syntax
-        run: bash -n scripts/zeroleak.sh
+      - name: Check shell & Python scripts syntax
+        run: |
+          bash -n scripts/zeroleak.sh
+          sh -n docker/claude-sandbox/proxy-gate/entrypoint.sh
+          bash -n docker/claude-sandbox/start.sh
+          bash -n docker/claude-sandbox/verify.sh
+          python3 -m py_compile docker/claude-sandbox/proxy-gate/vless_to_xray.py
       - name: Check UI JS syntax
         run: |
           python3 -c '

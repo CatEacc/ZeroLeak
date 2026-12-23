@@ -202,6 +202,7 @@ TZ="$TZ_VAL" "$CHROME_BIN" \
   --lang="$LANG_VAL" \
   --force-webrtc-ip-handling-policy=disable_non_proxied_udp \
   --disable-features=WebRtcHideLocalIpsWithMdns \
+  --disable-quic \
   --no-first-run --no-default-browser-check \
   "$URL" >/dev/null 2>&1 &
 
