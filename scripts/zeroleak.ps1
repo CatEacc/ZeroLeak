@@ -16,6 +16,9 @@ param(
 $ErrorActionPreference = "Stop"
 if ($Name -notmatch '^[a-zA-Z0-9_-]{1,40}$') { throw "Invalid profile name: $Name" }
 if ($Proxy -notmatch '^(http|https|socks5|socks5h)://([^/@\s]+@)?[a-zA-Z0-9.\[\]:-]+$') { throw "Invalid proxy format: $Proxy" }
+if ($Mode -eq "browser" -and $Proxy -match '@') {
+    throw "Chrome/Edge --proxy-server 不支持带账号密码的代理链接，请先在 v2rayN / Clash 本地转一层无认证端口，或改用 -Mode terminal / check。"
+}
 
 $curlProxy = if ($Proxy -match '^socks5://') { $Proxy -replace '^socks5://', 'socks5h://' } else { $Proxy }
 $u = [Uri]$Proxy
