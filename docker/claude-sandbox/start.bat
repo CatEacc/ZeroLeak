@@ -50,7 +50,17 @@ if ($LASTEXITCODE -ne 0) {
 
 $envPath = Join-Path $workDir ".env"
 $reuseEnv = $false
+$updateBrowser = $false
 $uiPort = "3000"
+
+$imgCreatedRaw = (docker image inspect lscr.io/linuxserver/chromium:latest --format "{{.Created}}" 2>$null)
+$imgAgeDays = -1
+if ($imgCreatedRaw) {
+    try {
+        $createdUtc = [DateTime]::Parse($imgCreatedRaw.Trim(), [System.Globalization.CultureInfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::AdjustToUniversal)
+        $imgAgeDays = [int][Math]::Floor(([DateTime]::UtcNow - $createdUtc).TotalDays)
+    } catch {}
+}
 
 if (Test-Path $envPath) {
     $existingLines = Get-Content -LiteralPath $envPath -Encoding UTF8
@@ -60,8 +70,14 @@ if (Test-Path $envPath) {
         if ($parsedPort -match '^\d+$') { $uiPort = $parsedPort }
     }
     Write-Host "检测到本目录已有 .env 配置（本地入口端口: $uiPort）。" -ForegroundColor Green
-    $reuseChoice = Read-Host "直接回车复用现有配置并启动，输入 r 回车重新配置"
-    if ($reuseChoice.Trim().ToLower() -ne 'r') {
+    if ($imgAgeDays -ge 30) {
+        Write-Host "[提醒] 浏览器内核镜像已 $imgAgeDays 天未更新，建议输入 u 回车更新最新内核。" -ForegroundColor Yellow
+    }
+    $reuseChoice = (Read-Host "直接回车秒开，输入 r 重新配置，输入 u 更新浏览器内核并启动").Trim().ToLower()
+    if ($reuseChoice -eq 'u') {
+        $reuseEnv = $true
+        $updateBrowser = $true
+    } elseif ($reuseChoice -ne 'r') {
         $reuseEnv = $true
     }
     Write-Host ""
@@ -104,6 +120,14 @@ if (-not $reuseEnv) {
     ) -join "`n"
     $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::WriteAllText($envPath, $envContent + "`n", $utf8NoBom)
+}
+
+if ($updateBrowser) {
+    Write-Host "[0/2] 正在拉取最新浏览器内核镜像 (claude-box)..." -ForegroundColor Cyan
+    docker compose pull claude-box
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "[提示] 镜像拉取失败（可能未配置 Docker 代理），继续使用本地镜像启动..." -ForegroundColor Yellow
+    }
 }
 
 Write-Host ""

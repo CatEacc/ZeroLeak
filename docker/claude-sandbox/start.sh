@@ -3,6 +3,13 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
+UPDATE_BROWSER=0
+for arg in "$@"; do
+    if [[ "$arg" == "--update" || "$arg" == "-u" ]]; then
+        UPDATE_BROWSER=1
+    fi
+done
+
 if ! command -v docker >/dev/null 2>&1; then
     echo "[ERROR] Docker 未安装，请先安装 Docker Desktop: https://www.docker.com/products/docker-desktop/"
     exit 1
@@ -10,6 +17,24 @@ fi
 if ! docker info >/dev/null 2>&1; then
     echo "[ERROR] Docker 服务未运行，请先启动 Docker Desktop。"
     exit 1
+fi
+
+IMG_CREATED="$(docker image inspect lscr.io/linuxserver/chromium:latest --format '{{.Created}}' 2>/dev/null || true)"
+if [[ -n "$IMG_CREATED" && "$UPDATE_BROWSER" -eq 0 ]] && command -v python3 >/dev/null 2>&1; then
+    IMG_AGE="$(IMG_CREATED="$IMG_CREATED" python3 - <<'PY' 2>/dev/null || echo -1
+import os, datetime
+s = os.environ["IMG_CREATED"].strip().replace("Z", "+00:00")
+if "." in s:
+    head, tail = s.split(".", 1)
+    tz = tail[tail.find("+"):] if "+" in tail else (tail[tail.find("-"):] if "-" in tail else "+00:00")
+    s = head + tz
+dt = datetime.datetime.fromisoformat(s)
+print((datetime.datetime.now(datetime.timezone.utc) - dt).days)
+PY
+)"
+    if [[ "$IMG_AGE" -ge 30 ]] 2>/dev/null; then
+        echo "[提醒] 浏览器内核镜像已 ${IMG_AGE} 天未更新，建议运行 bash start.sh --update 更新内核。"
+    fi
 fi
 
 echo "请选择沙箱联网模式："
@@ -39,6 +64,13 @@ PROXY_PORT=${P_PORT}
 SANDBOX_UI_PORT=${UI_PORT}
 SANDBOX_TZ=${SB_TZ}
 EOF
+
+if [[ "$UPDATE_BROWSER" -eq 1 ]]; then
+    echo "[0/2] 正在拉取最新浏览器内核镜像 (claude-box)..."
+    if ! docker compose pull claude-box; then
+        echo "[提示] 镜像拉取失败，继续使用本地镜像启动..."
+    fi
+fi
 
 echo "[1/2] 正在启动双容器零泄露沙箱..."
 docker compose up -d --build
