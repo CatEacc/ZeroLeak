@@ -87,7 +87,7 @@ Copy-Item -Recurse 'D:\Docker\cn_patch\app.asar.unpacked\*' 'D:\Docker\Program\f
 1. 下载本仓库（没装 Git 直接在仓库首页点右上角绿色 **`Code` -> `Download ZIP`** 解压），进入 `docker/claude-sandbox/` 目录，双击 **`start.bat`**。
 2. 脚本会让你选联网模式：
    - **选 `[1]`（强烈推荐）**：直接粘贴一条你的 `vless://` 节点链接（比如美国原生家宽节点）。容器内置最新版 Xray 100% 纯全局走海外，完全不受你电脑外面 v2rayN / FlClash「国内直连分流」的影响，外面照常刷抖音用微信、甚至关掉代理软件，沙箱里照样稳稳连美国。
-   - **选 `[2]`**：接你电脑本机的代理端口（v2rayN 默认 `10808` / FlClash 默认 `7890`；选这个模式前，记得在代理软件里打开 **允许来自局域网的连接 / Allow LAN**）。
+   - **选 `[2]`**：接你电脑本机的代理端口（v2rayN 默认 `10808` / FlClash 默认 `7890`；选这个模式前，记得在代理软件里打开 **允许来自局域网的连接 / Allow LAN**，且**必须切为全局模式**，否则命中本机直连分流的流量仍会从家里宽带出去；建议优先直接用模式 `[1]`）。
 3. 后面访问端口（默认 `3000`）和时区（默认 `America/Los_Angeles`）直接一路回车就行。
 4. 首次启动会拉取镜像，大概半分钟到一分钟，拉完浏览器会自动打开 **`http://127.0.0.1:3000`**，直接出现干净的单标签 `claude.ai/login` 页面。
    - **卡在拉取镜像不动怎么办？** 打开 Docker Desktop -> 右上角齿轮 **Settings** -> **Resources** -> **Proxies** -> 开启 **Manual proxy configuration**，在 HTTP/HTTPS 填入本机代理（例如 `http://127.0.0.1:10808`），点 **Apply & restart** 后重新双击 `start.bat`。

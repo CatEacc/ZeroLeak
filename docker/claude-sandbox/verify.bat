@@ -96,9 +96,20 @@ if ($dnsCode -ne 0 -or [string]::IsNullOrWhiteSpace($dnsOut)) {
 Write-Host ""
 
 Write-Host "  [4/5] 检测沙箱海外代理出口与运营商" -ForegroundColor Yellow
-$org = (docker exec claude-proxy-gate curl -s --proxy http://127.0.0.1:10809 --max-time 10 https://ipinfo.io/org 2>$null)
-if ($org) {
-    Write-Host "  [通过] 出口运营商：$org" -ForegroundColor Green
+$ipInfoRaw = (docker exec claude-proxy-gate curl -fsS --proxy http://127.0.0.1:10809 --max-time 10 https://ipinfo.io/json 2>$null)
+if ($ipInfoRaw) {
+    try {
+        $ipObj = $ipInfoRaw | ConvertFrom-Json
+        if ($ipObj.country -eq "CN") {
+            Write-Host "  [失败] 检测到出口落在中国大陆 ($($ipObj.ip) / $($ipObj.org))！模式 [2] 请切全局或改用模式 [1]" -ForegroundColor Red
+            $allOk = $false
+        } else {
+            Write-Host "  [通过] 出口 IP：$($ipObj.ip) | 地区：$($ipObj.country) | 运营商：$($ipObj.org)" -ForegroundColor Green
+        }
+    } catch {
+        Write-Host "  [失败] 出口返回内容异常，请检查节点链接是否有效" -ForegroundColor Red
+        $allOk = $false
+    }
 } else {
     Write-Host "  [失败] 无法通过容器内代理访问海外网络，请检查节点链接是否有效" -ForegroundColor Red
     $allOk = $false
@@ -106,9 +117,14 @@ if ($org) {
 Write-Host ""
 
 Write-Host "  [5/5] 检测国内测速站视角（验证国内网站同样 0 泄露）" -ForegroundColor Yellow
-$cnProbe = (docker exec claude-proxy-gate curl -s --proxy http://127.0.0.1:10809 --max-time 10 https://myip.ipip.net 2>$null)
+$cnProbe = (docker exec claude-proxy-gate curl -fsS --proxy http://127.0.0.1:10809 --max-time 10 https://myip.ipip.net 2>$null)
 if ($cnProbe) {
-    Write-Host "  [通过] $cnProbe" -ForegroundColor Green
+    if ($cnProbe -match '中国' -and $cnProbe -notmatch '香港|澳门|台湾') {
+        Write-Host "  [失败] 国内探针命中大陆 IP：$cnProbe（模式 [2] 请将宿主机代理切为全局或改用模式 [1]）" -ForegroundColor Red
+        $allOk = $false
+    } else {
+        Write-Host "  [通过] $cnProbe" -ForegroundColor Green
+    }
 } else {
     Write-Host "  [提示] 国内探针超时，不影响海外使用" -ForegroundColor Yellow
 }

@@ -101,6 +101,7 @@ if (-not $reuseEnv) {
             Write-Host "[提示] 未检测到 vless:// 前缀，请确认粘贴完整链接。" -ForegroundColor Yellow
         }
     } else {
+        Write-Host "[注意] 模式 [2] 会继承宿主机代理软件的分流规则，请务必先切为全局模式；否则强烈建议选模式 [1]！" -ForegroundColor Yellow
         $pInput = (Read-Host "请输入本机代理混合端口 (v2rayN 默认 10808 / Clash 默认 7890，回车默认 10808)").Trim()
         if (-not [string]::IsNullOrWhiteSpace($pInput)) { $pPort = $pInput }
     }
@@ -132,7 +133,7 @@ if ($updateBrowser) {
 
 Write-Host ""
 Write-Host "[1/2] 正在构建并启动双容器零泄露沙箱..." -ForegroundColor Cyan
-docker compose up -d --build
+docker compose up -d --build --force-recreate
 if ($LASTEXITCODE -ne 0) {
     Write-Host ""
     Write-Host "[启动失败] 请检查上方报错信息，或确认 Docker Desktop 处于运行状态。" -ForegroundColor Red
