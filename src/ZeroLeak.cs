@@ -692,8 +692,9 @@ namespace ZeroLeak
                 ? "socks5h://" + proxyUrl.Substring("socks5://".Length)
                 : proxyUrl;
             Stopwatch sw = Stopwatch.StartNew();
+            string sysCurl = Path.Combine(Environment.SystemDirectory, "curl.exe");
             ProcessStartInfo psi = new ProcessStartInfo();
-            psi.FileName = "curl.exe";
+            psi.FileName = File.Exists(sysCurl) ? sysCurl : "curl.exe";
             psi.Arguments = string.Format("-sS {0} --max-time {1} --proxy \"{2}\" \"{3}\"",
                 headOnly ? "-o NUL -w \"%{http_code}\"" : "",
                 timeoutSec, curlProxy, targetUrl);
@@ -979,11 +980,13 @@ namespace ZeroLeak
             string chromeProxy = p.proxy.StartsWith("socks5h://", StringComparison.OrdinalIgnoreCase)
                 ? "socks5://" + p.proxy.Substring("socks5h://".Length)
                 : p.proxy;
+            bool isEdge = exe.EndsWith("msedge.exe", StringComparison.OrdinalIgnoreCase);
+            string edgeGuard = isEdge ? " --disable-sync --disable-features=msImplicitSignIn,msEdgeAccountConsistency" : " --disable-sync";
             ProcessStartInfo psi = new ProcessStartInfo();
             psi.FileName = exe;
             psi.Arguments = string.Format(
-                "--user-data-dir=\"{0}\" --proxy-server=\"{1}\" --lang={2} --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic --no-first-run --no-default-browser-check \"{3}\"",
-                profileDir, chromeProxy, lang, url);
+                "--user-data-dir=\"{0}\" --proxy-server=\"{1}\" --lang={2} --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic --no-first-run --no-default-browser-check{3} \"{4}\"",
+                profileDir, chromeProxy, lang, edgeGuard, url);
             psi.UseShellExecute = false;
             Process.Start(psi);
             return null;
@@ -1028,8 +1031,9 @@ namespace ZeroLeak
                 "Write-Host '========================================================' -ForegroundColor DarkGray; " +
                 "Write-Host 'Ready for: claude / codex / gemini (HTTP_PROXY + NODE_USE_ENV_PROXY=1 isolated)' -ForegroundColor Green";
 
+            string sysPs = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell\\v1.0\\powershell.exe");
             ProcessStartInfo psi = new ProcessStartInfo();
-            psi.FileName = "powershell.exe";
+            psi.FileName = File.Exists(sysPs) ? sysPs : "powershell.exe";
             psi.Arguments = "-NoExit -Command \"" + staticBannerCmd + "\"";
             psi.UseShellExecute = false;
             psi.EnvironmentVariables["ZL_PROFILE_NAME"] = p.name ?? "";

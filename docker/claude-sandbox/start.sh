@@ -47,6 +47,10 @@ V_URI=""
 P_PORT="10808"
 if [[ "$MODE" == "1" ]]; then
     read -rp "请粘贴 vless:// 节点链接: " V_URI
+    if [[ "$V_URI" != vless://* ]]; then
+        echo "[ERROR] 模式 [1] 仅支持单条 vless:// 节点链接（不支持订阅链接）。"
+        exit 1
+    fi
 else
     echo "[注意] 模式 [2] 会继承宿主机代理软件的分流规则，请务必先切为全局模式；否则强烈建议选模式 [1]！"
     read -rp "请输入本机代理混合端口 (回车默认 10808): " P_PORT
@@ -58,8 +62,9 @@ UI_PORT="${UI_PORT:-3000}"
 read -rp "请输入隔离容器锁定时区 (回车默认 America/Los_Angeles): " SB_TZ
 SB_TZ="${SB_TZ:-America/Los_Angeles}"
 
+SAFE_URI="${V_URI//\'/}"
 cat > .env <<EOF
-VLESS_URI=${V_URI}
+VLESS_URI='${SAFE_URI}'
 PROXY_HOST=host.docker.internal
 PROXY_PORT=${P_PORT}
 SANDBOX_UI_PORT=${UI_PORT}
@@ -74,5 +79,9 @@ if [[ "$UPDATE_BROWSER" -eq 1 ]]; then
 fi
 
 echo "[1/2] 正在启动双容器零泄露沙箱..."
-docker compose up -d --build --force-recreate
+if ! docker compose up -d --build --force-recreate; then
+    echo "[ERROR] 启动失败，最近 20 行守门员容器日志："
+    docker logs --tail 20 claude-proxy-gate 2>/dev/null || true
+    exit 1
+fi
 echo "[2/2] 启动完成！请在浏览器打开: http://127.0.0.1:${UI_PORT}"

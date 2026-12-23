@@ -22,7 +22,7 @@ if (Get-Command node -ErrorAction SilentlyContinue) {
 # 2. Compile single-file native ZeroLeak.exe
 $outExe = Join-Path $dist "ZeroLeak.exe"
 $srcCs = Join-Path $root "src\ZeroLeak.cs"
-$args = @(
+$cscArgs = @(
     "/nologo",
     "/target:winexe",
     "/platform:x64",
@@ -36,7 +36,7 @@ $args = @(
     "/r:System.Web.Extensions.dll",
     $srcCs
 )
-& $csc @args
+& $csc @cscArgs
 if ($LASTEXITCODE -ne 0) { throw "csc.exe build failed with exit code $LASTEXITCODE" }
 
 $hash = (Get-FileHash $outExe -Algorithm SHA256).Hash
