@@ -116,9 +116,16 @@ else
 fi
 echo ""
 
+UI_PORT="3000"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+if [[ -f "${SCRIPT_DIR}/.env" ]]; then
+    PARSED_PORT="$(grep -E '^SANDBOX_UI_PORT=' "${SCRIPT_DIR}/.env" | head -n1 | cut -d= -f2- | tr -d "'\" \r")"
+    if [[ "$PARSED_PORT" =~ ^[0-9]+$ ]]; then UI_PORT="$PARSED_PORT"; fi
+fi
+
 if [[ "$ALL_OK" -eq 1 ]]; then
     echo "============================================================"
-    echo "  全部验收通过！断网锁已生效，打开 http://127.0.0.1:3000 安心使用"
+    echo "  全部验收通过！断网锁已生效，打开 http://127.0.0.1:${UI_PORT} 安心使用"
     echo "============================================================"
 else
     echo "============================================================"

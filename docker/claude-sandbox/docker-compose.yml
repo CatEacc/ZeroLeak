@@ -29,6 +29,8 @@ services:
     image: lscr.io/linuxserver/chromium:latest
     container_name: claude-sandbox-browser
     restart: unless-stopped
+    cap_drop:
+      - NET_RAW
     network_mode: "service:proxy-gate"
     depends_on:
       proxy-gate:

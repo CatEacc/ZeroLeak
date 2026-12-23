@@ -98,7 +98,9 @@ if (-not $reuseEnv) {
     if ($mode -eq "1") {
         $vUri = (Read-Host "请粘贴 vless:// 节点链接并回车").Trim()
         if (-not $vUri.StartsWith("vless://")) {
-            Write-Host "[提示] 未检测到 vless:// 前缀，请确认粘贴完整链接。" -ForegroundColor Yellow
+            Write-Host "[错误] 模式 [1] 仅支持单条 vless:// 节点链接（不支持订阅链接）。请重新运行并粘贴完整 vless:// 链接。" -ForegroundColor Red
+            Read-Host "按回车键退出"
+            exit 1
         }
     } else {
         Write-Host "[注意] 模式 [2] 会继承宿主机代理软件的分流规则，请务必先切为全局模式；否则强烈建议选模式 [1]！" -ForegroundColor Yellow
@@ -112,8 +114,9 @@ if (-not $reuseEnv) {
     $tzInput = (Read-Host "请输入隔离容器锁定时区 (直接回车默认 America/Los_Angeles)").Trim()
     $sbTz = if ([string]::IsNullOrWhiteSpace($tzInput)) { "America/Los_Angeles" } else { $tzInput }
 
+    $safeUri = $vUri.Replace("'", "")
     $envContent = @(
-        "VLESS_URI=$vUri"
+        "VLESS_URI='$safeUri'"
         "PROXY_HOST=host.docker.internal"
         "PROXY_PORT=$pPort"
         "SANDBOX_UI_PORT=$uiPort"
@@ -136,7 +139,10 @@ Write-Host "[1/2] 正在构建并启动双容器零泄露沙箱..." -ForegroundC
 docker compose up -d --build --force-recreate
 if ($LASTEXITCODE -ne 0) {
     Write-Host ""
-    Write-Host "[启动失败] 请检查上方报错信息，或确认 Docker Desktop 处于运行状态。" -ForegroundColor Red
+    Write-Host "[启动失败] 最近 20 行守门员容器日志：" -ForegroundColor Red
+    docker logs --tail 20 claude-proxy-gate 2>$null
+    Write-Host ""
+    Write-Host "请检查上方报错信息，或确认 Docker Desktop 处于运行状态。" -ForegroundColor Yellow
     Read-Host "按回车键退出"
     exit 1
 }

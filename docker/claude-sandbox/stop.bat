@@ -24,7 +24,7 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
     }
 }
 
-Write-Host "正在停止并清理 Claude 双容器零泄露沙箱（登录缓存保留在 data/ 目录）..." -ForegroundColor Cyan
+Write-Host "正在停止并清理 Claude 双容器零泄露沙箱（登录缓存保留在 Docker 命名卷 claude_sandbox_profile 中）..." -ForegroundColor Cyan
 docker compose down
 Write-Host "已停止。" -ForegroundColor Green
 Read-Host "按回车键退出"

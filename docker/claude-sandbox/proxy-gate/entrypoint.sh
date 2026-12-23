@@ -18,14 +18,20 @@ apply_kill_switch() {
     iptables -A OUTPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
     iptables -A OUTPUT -d "$TARGET_IP" -p tcp --dport "$TARGET_PORT" -j ACCEPT
     iptables -A OUTPUT -d "$TARGET_IP" -p udp --dport "$TARGET_PORT" -j ACCEPT
-    echo "[proxy-gate] Kill Switch ACTIVE. All other direct internet & DNS egress is permanently BLOCKED."
+    # Fail-closed startup self-test (inspired by Anthropic devcontainer firewall)
+    if curl -s --noproxy "*" --max-time 2 https://1.1.1.1 >/dev/null 2>&1; then
+        echo "[proxy-gate] FATAL: Kill Switch self-test FAILED (direct 1.1.1.1 reachable)! Refusing to start." >&2
+        exit 1
+    fi
+    echo "[proxy-gate] Kill Switch ACTIVE & self-test PASSED. All other direct internet & DNS egress is permanently BLOCKED."
 }
 
 if [ -n "$VLESS_URI" ]; then
     echo "[proxy-gate] Mode: Built-in Xray 100% Global (Zero host split-routing interference)"
     # Resolve server IP and pin it into /tmp/xray.json BEFORE locking OUTPUT & DNS
+    V2X_OUT="$(python3 /vless_to_xray.py "$VLESS_URI")"
     read -r NODE_HOST NODE_IP NODE_PORT <<EOF
-$(python3 /vless_to_xray.py "$VLESS_URI")
+$V2X_OUT
 EOF
     echo "[proxy-gate] Resolved node: ${NODE_HOST} -> ${NODE_IP}:${NODE_PORT}"
     apply_kill_switch "$NODE_IP" "$NODE_PORT"

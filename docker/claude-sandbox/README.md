@@ -111,7 +111,12 @@ chmod +x start.sh && ./start.sh
    - **Windows**：在 `docker/claude-sandbox/` 目录直接双击 **`verify.bat`**；
    - **macOS / Linux**：运行 `bash verify.sh`。
    - 脚本会自动完成 5 项中文体检：容器在线状态 -> 物理断网锁强行直连 `1.1.1.1` 必须被掐死（`exit 28`）-> Docker 内置 DNS `127.0.0.11` 必须被全端口封死 -> 代理出口 IP/ASN 验真 -> 国内探针同步只显海外节点 IP。
-2. **浏览器直观复核**：在沙箱里的浏览器新开标签页访问 `https://cateacc.github.io/check.html`（多出口对比 + IPv6 泄露体检）或 `https://myip.ipip.net`。用模式 `[1]`（内置 Xray）时，海外与国内方向测出来的都只有你那一个美国节点 IP，绝不会出现家里宽带 IP。
+2. **浏览器直观复核**：在沙箱里的浏览器新开标签页访问 `https://cateacc.github.io/check.html`（多出口对比 + IPv6 泄露体检），并可配合 `https://browserleaks.com/webrtc` 与 `https://ipleak.net/` 交叉复核。用模式 `[1]`（内置 Xray）时，海外与国内方向测出来的都只有你那一个美国节点 IP，绝不会出现家里宽带 IP。
+
+> **三条通用防封铁律（无论用模式 A 还是模式 B 都适用）**：
+> 1. **规则模式固定单节点**：如果客户端使用规则分流，务必把 `*.anthropic.com`、`*.claude.ai`、`*.claude.com` 及相关风控域固定锁死到同一个家宽节点，绝不要放进自动测速或负载均衡组。
+> 2. **网页与 CLI 必须走同一出口**：同一个 Claude 账号的网页端与终端 `Claude Code` 务必走同一条出口 IP；Claude Code 官方仅支持 HTTP 代理（不支持 SOCKS5），如需手动写 `~/.claude/settings.json`，请将 `env.HTTPS_PROXY` 设为 `http://127.0.0.1:10808`（或 Clash `http://127.0.0.1:7897`）。
+> 3. **多开注意改端口**：如需在同一台电脑多开多个隔离密室，请复制到独立文件夹并在 `.env` 中修改不同的 `SANDBOX_UI_PORT`（如 `3001`）与容器名，避免 3000 端口冲突。
 3. **手动单行命令复测物理断网锁（可选）**：
 
 ```bash

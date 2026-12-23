@@ -60,14 +60,14 @@ bash start.sh
 - **70KB 单文件零侵入**：Windows 轻量版基于原生 .NET 4.8，不装虚拟网卡、不弹 UAC、没有臃肿 Electron 壳子。
 - **原生 Chrome 真指纹隔离**：每个账号独立 Profile 目录彻底隔断 Cookie 与本地存储，保留真实硬件指纹不做易风控魔改。
 - **隔离 AI CLI 终端**：支持一键拉起带独立环境变量的 `Claude Code` / `Codex CLI` 终端，零全局污染。
-- **100% 明文公开构建**：GitHub Actions 自动构建并附带 `SHA256SUMS.txt` 校验。
+- **100% 明文公开构建**：GitHub Actions 自动构建并附带 `SHA256SUMS.txt` 与构建溯源签名（可用 `gh attestation verify ZeroLeak.exe --owner CatEacc` 复核）。
 
 # 文档与在线工具
 
 - **Windows 单文件下载**：[Releases](https://github.com/CatEacc/ZeroLeak/releases)
 - **Docker 物理断网锁逐屏保姆教程**：[docker/claude-sandbox/README.md](docker/claude-sandbox/README.md)（含 Docker 装 D 盘不占 C 盘、WSL 开启、实测掐断验证）
 - **防封与家宽验真百科**：[GitHub Wiki](https://github.com/CatEacc/ZeroLeak/wiki)
-- **100 分在线防漏自检 & 门户**：[https://cateacc.github.io/check.html](https://cateacc.github.io/check.html) · [开源总门户](https://cateacc.github.io/)
+- **100 分在线防漏自检 & 第三方交叉复核**：[cateacc.github.io/check.html](https://cateacc.github.io/check.html) · [browserleaks.com/webrtc](https://browserleaks.com/webrtc) · [ipleak.net](https://ipleak.net/) · [开源总门户](https://cateacc.github.io/)
 
 # 帮助
 
