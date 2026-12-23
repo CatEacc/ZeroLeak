@@ -13,7 +13,7 @@ def resolve_ipv4(host: str, port: int) -> str:
             return infos[0][4][0]
     except OSError:
         pass
-    return host
+    raise SystemExit(f"[proxy-gate] 无法将节点域名 {host} 解析为 IPv4 地址，已中止启动，请检查节点域名或宿主机 DNS。")
 
 def main():
     uri = sys.argv[1].strip()

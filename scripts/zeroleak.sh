@@ -28,6 +28,10 @@ fi
 if [[ ! "$PROXY" =~ ^(http|https|socks5|socks5h)://([^/@[:space:]]+@)?[a-zA-Z0-9.\[\]:-]+$ ]]; then
   echo "[ERR] Invalid proxy URL: $PROXY"; exit 1
 fi
+if [[ "$MODE" == "browser" && "$PROXY" == *"@"* ]]; then
+  echo "[ERR] Chrome/Chromium --proxy-server does not support user:pass@ proxy auth. Please forward via a local unauthenticated v2rayN/Clash port, or use --mode terminal|check."
+  exit 1
+fi
 
 CURL_PROXY="${PROXY/#socks5:\/\//socks5h://}"
 
