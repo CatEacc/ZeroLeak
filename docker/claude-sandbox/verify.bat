@@ -59,14 +59,14 @@ function Show-CatEaccBanner {
     Write-Host ""
 }
 
+Set-Location -LiteralPath (Split-Path -Parent $env:BAT_FILE)
 Show-CatEaccBanner
 $allOk = $true
 
 Write-Host "  [1/5] 检查双容器运行状态" -ForegroundColor Yellow
-$gateStatus = (docker inspect -f "{{.State.Status}}" claude-proxy-gate 2>$null)
-$boxStatus  = (docker inspect -f "{{.State.Status}}" claude-sandbox-browser 2>$null)
-if ($gateStatus -eq "running" -and $boxStatus -eq "running") {
-    Write-Host "  [通过] 守门员容器 (claude-proxy-gate) 与隔离浏览器 (claude-sandbox-browser) 均运行中" -ForegroundColor Green
+$runningSvcs = @(docker compose ps --status running --services 2>$null | ForEach-Object { "$_".Trim() })
+if ($runningSvcs -contains "proxy-gate" -and $runningSvcs -contains "claude-box") {
+    Write-Host "  [通过] 守门员容器 (proxy-gate) 与隔离浏览器 (claude-box) 均运行中" -ForegroundColor Green
 } else {
     Write-Host "  [失败] 容器未启动（请先双击 start.bat 启动沙箱）" -ForegroundColor Red
     $allOk = $false
@@ -74,7 +74,7 @@ if ($gateStatus -eq "running" -and $boxStatus -eq "running") {
 Write-Host ""
 
 Write-Host "  [2/5] 测试物理断网锁（强行绕过代理直连 1.1.1.1）" -ForegroundColor Yellow
-docker exec claude-proxy-gate curl -s --noproxy "*" --max-time 3 https://1.1.1.1 *> $null
+docker compose exec -T proxy-gate curl -s --noproxy "*" --max-time 3 https://1.1.1.1 *> $null
 $directCode = $LASTEXITCODE
 if ($directCode -eq 28 -or $directCode -eq 7) {
     Write-Host "  [通过] 直连请求已被 iptables OUTPUT DROP 物理掐死 (exit $directCode，0 字节泄露)" -ForegroundColor Green
@@ -85,7 +85,7 @@ if ($directCode -eq 28 -or $directCode -eq 7) {
 Write-Host ""
 
 Write-Host "  [3/5] 测试内置 DNS 断网锁（直查 127.0.0.11:53，必须被掐死）" -ForegroundColor Yellow
-$dnsOut = (docker exec claude-proxy-gate dig +time=2 +tries=1 "@127.0.0.11" example.com +short 2>$null)
+$dnsOut = (docker compose exec -T proxy-gate dig +time=2 +tries=1 "@127.0.0.11" example.com +short 2>$null)
 $dnsCode = $LASTEXITCODE
 if ($dnsCode -ne 0 -or [string]::IsNullOrWhiteSpace($dnsOut)) {
     Write-Host "  [通过] Docker 内置 DNS 已被 iptables 物理拦截 (0 域名泄露)" -ForegroundColor Green
@@ -96,7 +96,7 @@ if ($dnsCode -ne 0 -or [string]::IsNullOrWhiteSpace($dnsOut)) {
 Write-Host ""
 
 Write-Host "  [4/5] 检测沙箱海外代理出口与运营商" -ForegroundColor Yellow
-$ipInfoRaw = (docker exec claude-proxy-gate curl -fsS --proxy http://127.0.0.1:10809 --max-time 10 https://ipinfo.io/json 2>$null)
+$ipInfoRaw = (docker compose exec -T proxy-gate curl -fsS --proxy http://127.0.0.1:10809 --max-time 10 https://ipinfo.io/json 2>$null)
 if ($ipInfoRaw) {
     try {
         $ipObj = $ipInfoRaw | ConvertFrom-Json
@@ -117,7 +117,7 @@ if ($ipInfoRaw) {
 Write-Host ""
 
 Write-Host "  [5/5] 检测国内测速站视角（验证国内网站同样 0 泄露）" -ForegroundColor Yellow
-$cnProbe = (docker exec claude-proxy-gate curl -fsS --proxy http://127.0.0.1:10809 --max-time 10 https://myip.ipip.net 2>$null)
+$cnProbe = (docker compose exec -T proxy-gate curl -fsS --proxy http://127.0.0.1:10809 --max-time 10 https://myip.ipip.net 2>$null)
 if ($cnProbe) {
     if ($cnProbe -match '中国' -and $cnProbe -notmatch '香港|澳门|台湾') {
         Write-Host "  [失败] 国内探针命中大陆 IP：$cnProbe（模式 [2] 请将宿主机代理切为全局或改用模式 [1]）" -ForegroundColor Red

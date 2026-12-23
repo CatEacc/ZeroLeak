@@ -99,7 +99,7 @@ chmod +x start.sh && ./start.sh
 
 平时不用时，Windows 双击 `stop.bat`（Mac/Linux 跑 `docker compose down`）就能停掉省内存。你的 Claude 登录 Cookie 保存在 Docker 命名卷里，下次双击 `start.bat` 秒开免重登。
 
-> **重启提示**：浏览器容器与守门员容器共享同一网络命名空间，**切勿单独重启 `claude-proxy-gate`**（否则浏览器容器会处于安全断网状态）；需要重启时请直接双击 `stop.bat` 再双击 `start.bat`（或执行 `docker compose down && docker compose up -d`）一起重建。
+> **重启提示**：浏览器容器与守门员容器共享同一网络命名空间，**切勿单独重启守门员服务 `proxy-gate`**（否则浏览器容器会处于安全断网状态）；需要重启时请直接双击 `stop.bat` 再双击 `start.bat`（或执行 `docker compose down && docker compose up -d`）一起重建。
 >
 > **升级浏览器内核**：日常双击 `start.bat` 默认使用本地镜像秒开；想拉取最新 Chromium 内核时，启动后输入 `u` 回车即可（macOS / Linux 运行 `bash start.sh --update`）。本地镜像超过 30 天未更新时，启动脚本会自动黄字提醒；拉取失败时会自动回退本地镜像继续启动。
 
@@ -116,11 +116,11 @@ chmod +x start.sh && ./start.sh
 > **三条通用防封铁律（无论用模式 A 还是模式 B 都适用）**：
 > 1. **规则模式固定单节点**：如果客户端使用规则分流，务必把 `*.anthropic.com`、`*.claude.ai`、`*.claude.com` 及相关风控域固定锁死到同一个家宽节点，绝不要放进自动测速或负载均衡组。
 > 2. **网页与 CLI 必须走同一出口**：同一个 Claude 账号的网页端与终端 `Claude Code` 务必走同一条出口 IP；Claude Code 官方仅支持 HTTP 代理（不支持 SOCKS5），如需手动写 `~/.claude/settings.json`，请将 `env.HTTPS_PROXY` 设为 `http://127.0.0.1:10808`（或 Clash `http://127.0.0.1:7897`）。
-> 3. **多开注意改端口**：如需在同一台电脑多开多个隔离密室，请复制到独立文件夹并在 `.env` 中修改不同的 `SANDBOX_UI_PORT`（如 `3001`）与容器名，避免 3000 端口冲突。
-3. **手动单行命令复测物理断网锁（可选）**：
+> 3. **多开注意改端口**：如需在同一台电脑多开多个隔离密室，把整个文件夹复制成新名字即可（Docker Compose 以文件夹名作为项目名，容器与登录缓存卷自动隔离，无需改 `docker-compose.yml`），再给新文件夹选一个不同的本地端口（如 `3001`），避免 3000 端口冲突。
+3. **手动单行命令复测物理断网锁（可选，需在 `docker/claude-sandbox/` 目录内执行）**：
 
 ```bash
-docker exec claude-proxy-gate curl -s --noproxy '*' --max-time 3 https://1.1.1.1
+docker compose exec -T proxy-gate curl -s --noproxy '*' --max-time 3 https://1.1.1.1
 ```
 
 真机实测结果如下（上方红框是物理断网锁直接掐死直连，下方绿框是连国内探针 `myip.ipip.net` 也 100% 只显美国 IP）：
@@ -131,7 +131,7 @@ docker exec claude-proxy-gate curl -s --noproxy '*' --max-time 3 https://1.1.1.1
 
 ## 进阶：一台电脑多开两个 Claude 账号不串号
 
-1. 把整个 `claude-sandbox` 文件夹复制一份（比如叫 `claude-sandbox-2`）。
-2. 打开新文件夹里的 `docker-compose.yml`，把两个 `container_name` 后面都加上 `-2`。
-3. 双击 `start.bat`，换填另一条独立节点的 `vless://` 链接，把本地访问端口改成 `3001`。
+1. 把整个 `claude-sandbox` 文件夹复制一份（比如叫 `claude-sandbox-2`）。Docker Compose 会用文件夹名当项目名，两套容器和登录缓存卷自动分开，`docker-compose.yml` 一个字都不用改。
+2. 删掉新文件夹里复制过来的 `.env`（或者启动时在提示处输入 `r` 重新配置）。
+3. 双击新文件夹里的 `start.bat`，换填另一条独立节点的 `vless://` 链接，把本地访问端口改成 `3001`。
 4. 浏览器同时开 `http://127.0.0.1:3000` 和 `http://127.0.0.1:3001`，两套浏览器指纹、Cookie 和网络出口完全隔离。

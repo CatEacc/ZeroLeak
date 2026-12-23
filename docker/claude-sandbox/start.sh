@@ -81,7 +81,7 @@ fi
 echo "[1/2] 正在启动双容器零泄露沙箱..."
 if ! docker compose up -d --build --force-recreate; then
     echo "[ERROR] 启动失败，最近 20 行守门员容器日志："
-    docker logs --tail 20 claude-proxy-gate 2>/dev/null || true
+    docker compose logs --tail 20 proxy-gate 2>/dev/null || true
     exit 1
 fi
 echo "[2/2] 启动完成！请在浏览器打开: http://127.0.0.1:${UI_PORT}"

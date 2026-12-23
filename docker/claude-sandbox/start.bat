@@ -140,7 +140,7 @@ docker compose up -d --build --force-recreate
 if ($LASTEXITCODE -ne 0) {
     Write-Host ""
     Write-Host "[启动失败] 最近 20 行守门员容器日志：" -ForegroundColor Red
-    docker logs --tail 20 claude-proxy-gate 2>$null
+    docker compose logs --tail 20 proxy-gate 2>$null
     Write-Host ""
     Write-Host "请检查上方报错信息，或确认 Docker Desktop 处于运行状态。" -ForegroundColor Yellow
     Read-Host "按回车键退出"

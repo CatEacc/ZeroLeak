@@ -2,7 +2,7 @@
 
 **Claude / ChatGPT / Codex 零泄露防封隔离沙箱**：专门解决“明明买了干净美国节点甚至真家宽，依然因为浏览器串 Cookie 或代理闪断回退国内 IP 而连坐封号”的问题。
 
-提供轻重双模式：**70KB 轻量单文件 EXE（双击即用）** 与 **Docker 双容器物理断网锁（`iptables OUTPUT DROP`，代理掉线 0 字节泄露）**。
+提供轻重双模式：**约 75KB 轻量单文件 EXE（双击即用）** 与 **Docker 双容器物理断网锁（`iptables OUTPUT DROP`，代理掉线 0 字节泄露）**。
 
 ![ZeroLeak 双模式零泄露防封工作台与物理断网锁一键验收](docs/zeroleak_preview.png)
 
@@ -12,10 +12,10 @@
 
 | 模式 | 适合谁 | 核心防封机制 | 支持平台 |
 | :--- | :--- | :--- | :--- |
-| **模式 A：轻量版（70KB 单文件 EXE / CLI）** | 日常多号、不想装 Docker | 原生 Chrome 独立 Profile 隔离 + 双库家宽体检 + 代理离线拦截 | Windows (.NET 4.8) / macOS / Linux |
+| **模式 A：轻量版（约 75KB 单文件 EXE / CLI）** | 日常多号、不想装 Docker | 原生 Chrome 独立 Profile 隔离 + 双库家宽体检 + 代理离线拦截 | Windows (.NET 4.8) / macOS / Linux |
 | **模式 B：硬核版（Docker 双容器物理断网锁）** | Claude Max / 高价值主号 / 开发者 | 内置 Xray-core + `iptables OUTPUT DROP` 网卡级断网锁，代理闪断 **0 字节回退直连** | Windows / macOS / Linux (Docker) |
 
-**模式 A（Windows 免安装，直接下载 70KB `ZeroLeak.exe` 到桌面双击即用）：**
+**模式 A（Windows 免安装，直接下载约 75KB 的 `ZeroLeak.exe` 到桌面双击即用）：**
 
 直接去 [Releases](https://github.com/CatEacc/ZeroLeak/releases) 下载 `ZeroLeak.exe`，或在 PowerShell 粘贴下面一行自动下到桌面：
 
@@ -57,7 +57,7 @@ bash start.sh
 # 核心特点
 
 - **物理级 Kill Switch**：Docker 守门员容器执行 `iptables OUTPUT DROP`，哪怕代理崩溃重启那 1~2 秒也绝对 0 字节回退直连。
-- **70KB 单文件零侵入**：Windows 轻量版基于原生 .NET 4.8，不装虚拟网卡、不弹 UAC、没有臃肿 Electron 壳子。
+- **约 75KB 单文件零侵入**：Windows 轻量版基于原生 .NET 4.8，不装虚拟网卡、不弹 UAC、没有臃肿 Electron 壳子。
 - **原生 Chrome 真指纹隔离**：每个账号独立 Profile 目录彻底隔断 Cookie 与本地存储，保留真实硬件指纹不做易风控魔改。
 - **隔离 AI CLI 终端**：支持一键拉起带独立环境变量的 `Claude Code` / `Codex CLI` 终端，零全局污染。
 - **100% 明文公开构建**：GitHub Actions 自动构建并附带 `SHA256SUMS.txt` 与构建溯源签名（可用 `gh attestation verify ZeroLeak.exe --owner CatEacc` 复核）。

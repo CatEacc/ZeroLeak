@@ -206,7 +206,7 @@ if [[ -z "$CHROME_BIN" ]]; then
 fi
 
 CHROME_PROXY="${PROXY/#socks5h:\/\//socks5://}"
-TZ="$TZ_VAL" "$CHROME_BIN" \
+TZ="$TZ_VAL" LANGUAGE="${LANG_VAL//-/_}" "$CHROME_BIN" \
   --user-data-dir="$PROFILE_DIR" \
   --proxy-server="$CHROME_PROXY" \
   --lang="$LANG_VAL" \

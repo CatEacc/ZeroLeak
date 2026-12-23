@@ -3,7 +3,6 @@ services:
     build:
       context: ./proxy-gate
       dockerfile: Dockerfile
-    container_name: claude-proxy-gate
     restart: unless-stopped
     cap_add:
       - NET_ADMIN
@@ -27,7 +26,6 @@ services:
 
   claude-box:
     image: lscr.io/linuxserver/chromium:latest
-    container_name: claude-sandbox-browser
     restart: unless-stopped
     cap_drop:
       - NET_RAW
