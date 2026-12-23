@@ -866,6 +866,7 @@ namespace ZeroLeak
                     value = res.exitIp + " · " + purityLabel,
                     detail = string.Format("{0} {1} | {2} ({3}ms)", res.country, res.city, res.isp, ms)
                 });
+                TimeZoneInfo.ClearCachedData();
                 int localOffSec = (int)TimeZoneInfo.Local.GetUtcOffset(DateTime.UtcNow).TotalSeconds;
                 int exitOffSec = localOffSec;
                 if (ipData.ContainsKey("offset") && ipData["offset"] != null)
@@ -924,10 +925,12 @@ namespace ZeroLeak
             }
             bool claudeOk = (c1 == 0 && (s1 == "200" || s1 == "301" || s1 == "302" || s1 == "403"));
             bool gptOk = (c2 == 0 && (s2 == "200" || s2 == "301" || s2 == "302" || s2 == "403"));
-            bool traceMismatch = (!string.IsNullOrEmpty(traceIp) && !string.IsNullOrEmpty(res.exitIp) && traceIp != res.exitIp);
+            bool traceDiff = (!string.IsNullOrEmpty(traceIp) && !string.IsNullOrEmpty(res.exitIp) && traceIp != res.exitIp);
+            bool traceV6 = traceDiff && traceIp.Contains(":") && !res.exitIp.Contains(":");
+            bool traceMismatch = traceDiff && !traceV6;
             bool traceCn = string.Equals(traceLoc, "CN", StringComparison.OrdinalIgnoreCase);
 
-            string aiStatus = (claudeOk && gptOk && !traceMismatch && !traceCn)
+            string aiStatus = (claudeOk && gptOk && !traceMismatch && !traceV6 && !traceCn)
                 ? "pass"
                 : ((!claudeOk && !gptOk) || traceCn ? "fail" : "warn");
             if (aiStatus == "fail") res.overall = "fail";
@@ -935,6 +938,7 @@ namespace ZeroLeak
 
             string aiDetail;
             if (traceCn) aiDetail = "严重：claude.ai 实见出口为中国大陆 (" + traceIp + ")，请检查分流规则！";
+            else if (traceV6) aiDetail = string.Format("注意：claude.ai 实见出口为 IPv6 ({0}, {1})，与 IPv4 体检 IP ({2}) 不同；建议在节点服务端设置 IPv4 优先或禁用 IPv6 出站，避免 IPv6 落在机房段", traceIp, traceLoc, res.exitIp);
             else if (traceMismatch) aiDetail = string.Format("警告：claude.ai 实见 IP ({0}, {1}) 与体检 IP ({2}) 不一致，存在分流/负载分裂", traceIp, traceLoc, res.exitIp);
             else if (!string.IsNullOrEmpty(traceIp)) aiDetail = string.Format("claude.ai 实见出口一致：{0} ({1})", traceIp, traceLoc);
             else aiDetail = claudeOk ? "出口链路可直达 AI 服务，无阻断" : "当前节点无法访问 Claude，请检查出口地区或分流规则";

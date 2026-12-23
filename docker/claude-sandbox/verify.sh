@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -u
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+cd "$SCRIPT_DIR" || exit 1
 
 ESC="$(printf '\033')"
 R="${ESC}[0m"
@@ -50,10 +52,9 @@ printf "  %s──────────────────────�
 ALL_OK=1
 
 echo "[1/5] 检查双容器运行状态..."
-GATE_ST=$(docker inspect -f "{{.State.Status}}" claude-proxy-gate 2>/dev/null || echo "stopped")
-BOX_ST=$(docker inspect -f "{{.State.Status}}" claude-sandbox-browser 2>/dev/null || echo "stopped")
-if [[ "$GATE_ST" == "running" && "$BOX_ST" == "running" ]]; then
-    echo "  [通过] 守门员容器 (claude-proxy-gate) 与隔离浏览器 (claude-sandbox-browser) 均运行中"
+RUNNING_SVCS=$(docker compose ps --status running --services 2>/dev/null || true)
+if printf "%s\n" "$RUNNING_SVCS" | grep -qx "proxy-gate" && printf "%s\n" "$RUNNING_SVCS" | grep -qx "claude-box"; then
+    echo "  [通过] 守门员容器 (proxy-gate) 与隔离浏览器 (claude-box) 均运行中"
 else
     echo "  [失败] 容器未启动（请先运行 bash start.sh 启动沙箱）"
     ALL_OK=0
@@ -61,7 +62,7 @@ fi
 echo ""
 
 echo "[2/5] 测试物理断网锁（强行绕过代理直连 1.1.1.1，必须被掐死）..."
-docker exec claude-proxy-gate curl -s --noproxy "*" --max-time 3 https://1.1.1.1 >/dev/null 2>&1
+docker compose exec -T proxy-gate curl -s --noproxy "*" --max-time 3 https://1.1.1.1 >/dev/null 2>&1
 DIRECT_CODE=$?
 if [[ "$DIRECT_CODE" -eq 28 || "$DIRECT_CODE" -eq 7 ]]; then
     echo "  [通过] 直连请求已被 iptables OUTPUT DROP 物理掐死 (exit ${DIRECT_CODE}，0 字节泄露)"
@@ -72,7 +73,7 @@ fi
 echo ""
 
 echo "[3/5] 测试内置 DNS 断网锁（直查 127.0.0.11:53，必须被掐死）..."
-DNS_OUT=$(docker exec claude-proxy-gate dig +time=2 +tries=1 @127.0.0.11 example.com +short 2>/dev/null)
+DNS_OUT=$(docker compose exec -T proxy-gate dig +time=2 +tries=1 @127.0.0.11 example.com +short 2>/dev/null)
 DNS_CODE=$?
 if [[ "$DNS_CODE" -ne 0 || -z "$DNS_OUT" ]]; then
     echo "  [通过] Docker 内置 DNS 已被 iptables 物理拦截 (0 域名泄露)"
@@ -83,10 +84,10 @@ fi
 echo ""
 
 echo "[4/5] 检测沙箱出口 IP 与运营商..."
-IPINFO_JSON=$(docker exec claude-proxy-gate curl -fsS --proxy http://127.0.0.1:10809 --max-time 10 https://ipinfo.io/json 2>/dev/null || true)
+IPINFO_JSON=$(docker compose exec -T proxy-gate curl -fsS --proxy http://127.0.0.1:10809 --max-time 10 https://ipinfo.io/json 2>/dev/null || true)
 if [[ -n "$IPINFO_JSON" ]]; then
-    IP_COUNTRY=$(printf '%s' "$IPINFO_JSON" | python3 -c 'import sys,json; d=json.load(sys.stdin); print(d.get("country",""))' 2>/dev/null || true)
-    IP_SUMMARY=$(printf '%s' "$IPINFO_JSON" | python3 -c 'import sys,json; d=json.load(sys.stdin); print(f"{d.get(\"ip\",\"\")} | 地区：{d.get(\"country\",\"\")} | 运营商：{d.get(\"org\",\"\")}")' 2>/dev/null || true)
+    IP_COUNTRY=$(printf '%s' "$IPINFO_JSON" | docker compose exec -T proxy-gate python3 -c 'import sys,json; d=json.load(sys.stdin); print(d.get("country",""))' 2>/dev/null || true)
+    IP_SUMMARY=$(printf '%s' "$IPINFO_JSON" | docker compose exec -T proxy-gate python3 -c 'import sys,json; d=json.load(sys.stdin); print(f"{d.get(\"ip\",\"\")} | 地区：{d.get(\"country\",\"\")} | 运营商：{d.get(\"org\",\"\")}")' 2>/dev/null || true)
     if [[ "$IP_COUNTRY" == "CN" ]]; then
         echo "  [失败] 检测到出口落在中国大陆 (${IP_SUMMARY})！模式 [2] 请切全局或改用模式 [1]"
         ALL_OK=0
@@ -103,7 +104,7 @@ fi
 echo ""
 
 echo "[5/5] 检测国内测速站视角（验证国内网站也看不到真实宽带）..."
-CN_PROBE=$(docker exec claude-proxy-gate curl -fsS --proxy http://127.0.0.1:10809 --max-time 10 https://myip.ipip.net 2>/dev/null || true)
+CN_PROBE=$(docker compose exec -T proxy-gate curl -fsS --proxy http://127.0.0.1:10809 --max-time 10 https://myip.ipip.net 2>/dev/null || true)
 if [[ -n "$CN_PROBE" ]]; then
     if [[ "$CN_PROBE" == *"中国"* && "$CN_PROBE" != *"香港"* && "$CN_PROBE" != *"澳门"* && "$CN_PROBE" != *"台湾"* ]]; then
         echo "  [失败] 国内探针命中大陆 IP：${CN_PROBE}（模式 [2] 请将宿主机代理切为全局或改用模式 [1]）"
@@ -117,7 +118,6 @@ fi
 echo ""
 
 UI_PORT="3000"
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 if [[ -f "${SCRIPT_DIR}/.env" ]]; then
     PARSED_PORT="$(grep -E '^SANDBOX_UI_PORT=' "${SCRIPT_DIR}/.env" | head -n1 | cut -d= -f2- | tr -d "'\" \r")"
     if [[ "$PARSED_PORT" =~ ^[0-9]+$ ]]; then UI_PORT="$PARSED_PORT"; fi
