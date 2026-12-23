@@ -100,6 +100,8 @@ chmod +x start.sh && ./start.sh
 平时不用时，Windows 双击 `stop.bat`（Mac/Linux 跑 `docker compose down`）就能停掉省内存。你的 Claude 登录 Cookie 保存在 Docker 命名卷里，下次双击 `start.bat` 秒开免重登。
 
 > **重启提示**：浏览器容器与守门员容器共享同一网络命名空间，**切勿单独重启 `claude-proxy-gate`**（否则浏览器容器会处于安全断网状态）；需要重启时请直接双击 `stop.bat` 再双击 `start.bat`（或执行 `docker compose down && docker compose up -d`）一起重建。
+>
+> **升级浏览器内核**：日常双击 `start.bat` 默认使用本地镜像秒开；想拉取最新 Chromium 内核时，启动后输入 `u` 回车即可（macOS / Linux 运行 `bash start.sh --update`）。本地镜像超过 30 天未更新时，启动脚本会自动黄字提醒；拉取失败时会自动回退本地镜像继续启动。
 
 ---
 
