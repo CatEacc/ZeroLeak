@@ -62,7 +62,7 @@ function Show-CatEaccBanner {
 Show-CatEaccBanner
 $allOk = $true
 
-Write-Host "  [1/4] 检查双容器运行状态" -ForegroundColor Yellow
+Write-Host "  [1/5] 检查双容器运行状态" -ForegroundColor Yellow
 $gateStatus = (docker inspect -f "{{.State.Status}}" claude-proxy-gate 2>$null)
 $boxStatus  = (docker inspect -f "{{.State.Status}}" claude-sandbox-browser 2>$null)
 if ($gateStatus -eq "running" -and $boxStatus -eq "running") {
@@ -73,7 +73,7 @@ if ($gateStatus -eq "running" -and $boxStatus -eq "running") {
 }
 Write-Host ""
 
-Write-Host "  [2/4] 测试物理断网锁（强行绕过代理直连 1.1.1.1）" -ForegroundColor Yellow
+Write-Host "  [2/5] 测试物理断网锁（强行绕过代理直连 1.1.1.1）" -ForegroundColor Yellow
 docker exec claude-proxy-gate curl -s --noproxy "*" --max-time 3 https://1.1.1.1 *> $null
 $directCode = $LASTEXITCODE
 if ($directCode -eq 28 -or $directCode -eq 7) {
@@ -84,7 +84,18 @@ if ($directCode -eq 28 -or $directCode -eq 7) {
 }
 Write-Host ""
 
-Write-Host "  [3/4] 检测沙箱海外代理出口与运营商" -ForegroundColor Yellow
+Write-Host "  [3/5] 测试内置 DNS 断网锁（直查 127.0.0.11:53，必须被掐死）" -ForegroundColor Yellow
+$dnsOut = (docker exec claude-proxy-gate dig +time=2 +tries=1 "@127.0.0.11" example.com +short 2>$null)
+$dnsCode = $LASTEXITCODE
+if ($dnsCode -ne 0 -or [string]::IsNullOrWhiteSpace($dnsOut)) {
+    Write-Host "  [通过] Docker 内置 DNS 已被 iptables 物理拦截 (0 域名泄露)" -ForegroundColor Green
+} else {
+    Write-Host "  [失败] 检测到内置 DNS 泄露响应: $dnsOut" -ForegroundColor Red
+    $allOk = $false
+}
+Write-Host ""
+
+Write-Host "  [4/5] 检测沙箱海外代理出口与运营商" -ForegroundColor Yellow
 $org = (docker exec claude-proxy-gate curl -s --proxy http://127.0.0.1:10809 --max-time 10 https://ipinfo.io/org 2>$null)
 if ($org) {
     Write-Host "  [通过] 出口运营商：$org" -ForegroundColor Green
@@ -94,7 +105,7 @@ if ($org) {
 }
 Write-Host ""
 
-Write-Host "  [4/4] 检测国内测速站视角（验证国内网站同样 0 泄露）" -ForegroundColor Yellow
+Write-Host "  [5/5] 检测国内测速站视角（验证国内网站同样 0 泄露）" -ForegroundColor Yellow
 $cnProbe = (docker exec claude-proxy-gate curl -s --proxy http://127.0.0.1:10809 --max-time 10 https://myip.ipip.net 2>$null)
 if ($cnProbe) {
     Write-Host "  [通过] $cnProbe" -ForegroundColor Green

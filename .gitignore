@@ -1,0 +1,16 @@
+# Secrets & local Docker runtime config
+.env
+**/.env
+!.env.example
+
+# Build artifacts
+dist/
+*.exe
+SHA256SUMS.txt
+
+# OS / Editor clutter
+.DS_Store
+Thumbs.db
+*.swp
+__pycache__/
+*.pyc

@@ -25,7 +25,7 @@ done
 if [[ ! "$NAME" =~ ^[a-zA-Z0-9_-]{1,40}$ ]]; then
   echo "[ERR] Invalid profile name: $NAME"; exit 1
 fi
-if [[ ! "$PROXY" =~ ^(http|https|socks5|socks5h)://[a-zA-Z0-9.\[\]:-]+$ ]]; then
+if [[ ! "$PROXY" =~ ^(http|https|socks5|socks5h)://([^/@[:space:]]+@)?[a-zA-Z0-9.\[\]:-]+$ ]]; then
   echo "[ERR] Invalid proxy URL: $PROXY"; exit 1
 fi
 
@@ -78,6 +78,7 @@ printf "  %s──────────────────────�
 
 # 1. Proxy Port Alive
 HOST_PORT="${PROXY#*://}"
+HOST_PORT="${HOST_PORT##*@}"
 P_HOST="${HOST_PORT%:*}"
 P_PORT="${HOST_PORT##*:}"
 if ! (echo > "/dev/tcp/${P_HOST}/${P_PORT}") 2>/dev/null; then
@@ -86,31 +87,70 @@ if ! (echo > "/dev/tcp/${P_HOST}/${P_PORT}") 2>/dev/null; then
 fi
 echo "[PASS] 1. Proxy port online: ${P_HOST}:${P_PORT}"
 
-# 2-4. Exit IP Purity, Timezone, Language
+# 2-4. Exit IP Purity (ip-api.com + ipapi.is dual-DB cross-check), Timezone, Language
 RAW=$(curl -sS --max-time 8 --proxy "$CURL_PROXY" "http://ip-api.com/json/?fields=status,country,countryCode,city,timezone,isp,hosting,proxy,query" || true)
+IP_OK=0
+EXIT_IP=""
+EXIT_LINE="[WARN] 2. IP purity lookup failed"
 TZ_VAL="America/Los_Angeles"
 LANG_VAL="en-US"
 
 if [[ "$RAW" == \{* ]]; then
   eval "$(RAW_JSON="$RAW" python3 - <<'PY'
 import os, json, shlex
-d = json.loads(os.environ["RAW_JSON"])
+try:
+    d = json.loads(os.environ["RAW_JSON"])
+except Exception:
+    d = {}
 if d.get("status") == "success":
-    cc = d.get("countryCode", "US")
+    cc = str(d.get("countryCode", "US"))
     lm = {"US":"en-US","GB":"en-GB","CA":"en-CA","AU":"en-AU","JP":"ja-JP","TW":"zh-TW","HK":"zh-HK","SG":"en-SG","KR":"ko-KR","DE":"de-DE","FR":"fr-FR"}
-    res = (not d.get("hosting")) and (not d.get("proxy"))
-    tag = "Residential/ISP" if res else "Datacenter/Proxy"
-    st = "PASS" if res else "WARN"
-    print(f'echo "[{st}] 2. Exit IP: {d.get("query")} | {tag} | {d.get("country")} {d.get("city")} | {d.get("isp")}"')
-    print(f'TZ_VAL={shlex.quote(d.get("timezone", "America/Los_Angeles"))}')
-    print(f'LANG_VAL={shlex.quote(lm.get(cc, "en-US"))}')
-else:
-    print('echo "[WARN] 2. IP purity lookup failed"')
+    ip = str(d.get("query", ""))
+    tz = str(d.get("timezone", "America/Los_Angeles"))
+    print("IP_OK=1")
+    print(f"EXIT_IP={shlex.quote(ip)}")
+    print(f"TZ_VAL={shlex.quote(tz)}")
+    print(f"LANG_VAL={shlex.quote(lm.get(cc, 'en-US'))}")
 PY
 )"
 fi
-echo "[PASS] 3. Timezone aligned: ${TZ_VAL}"
-echo "[PASS] 4. Language aligned: ${LANG_VAL} (native browser kernel)"
+
+if [[ "$IP_OK" -eq 1 && -n "$EXIT_IP" ]]; then
+  RAW2=$(curl -sS --max-time 6 --proxy "$CURL_PROXY" "https://api.ipapi.is/?q=${EXIT_IP}" || true)
+  eval "$(RAW_JSON="$RAW" RAW2_JSON="$RAW2" python3 - <<'PY'
+import os, json, shlex
+d1 = json.loads(os.environ["RAW_JSON"])
+d2 = {}
+try:
+    raw2 = os.environ.get("RAW2_JSON", "")
+    if raw2.startswith("{"):
+        d2 = json.loads(raw2)
+except Exception:
+    d2 = {}
+res1 = (not d1.get("hosting")) and (not d1.get("proxy"))
+if d2 and ("is_datacenter" in d2 or "is_proxy" in d2 or "is_vpn" in d2):
+    res2 = (not d2.get("is_datacenter")) and (not d2.get("is_proxy")) and (not d2.get("is_vpn"))
+    res = res1 and res2
+    db_note = "ip-api+ipapi.is"
+else:
+    res = res1
+    db_note = "ip-api"
+tag = "Residential/ISP" if res else "Datacenter/Proxy"
+st = "PASS" if res else "WARN"
+summary = f"[{st}] 2. Exit IP: {d1.get('query', '')} | {tag} ({db_note}) | {d1.get('country', '')} {d1.get('city', '')} | {d1.get('isp', '')}"
+print(f"EXIT_LINE={shlex.quote(summary)}")
+PY
+)"
+fi
+
+printf '%s\n' "$EXIT_LINE"
+if [[ "$IP_OK" -eq 1 ]]; then
+  echo "[PASS] 3. Timezone aligned: ${TZ_VAL}"
+  echo "[PASS] 4. Language aligned: ${LANG_VAL} (native browser kernel)"
+else
+  echo "[WARN] 3. Timezone fallback: ${TZ_VAL} (IP lookup failed)"
+  echo "[WARN] 4. Language fallback: ${LANG_VAL} (IP lookup failed)"
+fi
 echo "[PASS] 5. WebRTC leak guard: disable_non_proxied_udp + no mDNS"
 
 # 6. AI Reachability

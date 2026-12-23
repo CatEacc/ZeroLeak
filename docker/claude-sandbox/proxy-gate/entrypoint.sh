@@ -11,6 +11,9 @@ apply_kill_switch() {
     echo "[proxy-gate] Applying strict iptables Kill Switch -> allow ONLY ${TARGET_IP}:${TARGET_PORT}"
     iptables -F OUTPUT
     iptables -P OUTPUT DROP
+    # Block Docker embedded DNS (127.0.0.11) BEFORE allowing lo so zero DNS leaks to host ISP
+    iptables -A OUTPUT -d 127.0.0.11 -p udp --dport 53 -j DROP
+    iptables -A OUTPUT -d 127.0.0.11 -p tcp --dport 53 -j DROP
     iptables -A OUTPUT -o lo -j ACCEPT
     iptables -A OUTPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
     iptables -A OUTPUT -d "$TARGET_IP" -p tcp --dport "$TARGET_PORT" -j ACCEPT
@@ -20,14 +23,10 @@ apply_kill_switch() {
 
 if [ -n "$VLESS_URI" ]; then
     echo "[proxy-gate] Mode: Built-in Xray 100% Global (Zero host split-routing interference)"
-    read -r NODE_HOST NODE_PORT <<EOF
+    # Resolve server IP and pin it into /tmp/xray.json BEFORE locking OUTPUT & DNS
+    read -r NODE_HOST NODE_IP NODE_PORT <<EOF
 $(python3 /vless_to_xray.py "$VLESS_URI")
 EOF
-    # Resolve server IP before locking OUTPUT
-    NODE_IP="$(getent ahostsv4 "$NODE_HOST" | awk 'NR==1{print $1}')"
-    if [ -z "$NODE_IP" ]; then
-        NODE_IP="$NODE_HOST"
-    fi
     echo "[proxy-gate] Resolved node: ${NODE_HOST} -> ${NODE_IP}:${NODE_PORT}"
     apply_kill_switch "$NODE_IP" "$NODE_PORT"
     exec /usr/local/bin/xray run -c /tmp/xray.json
