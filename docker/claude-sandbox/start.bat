@@ -61,7 +61,7 @@ function Show-CatEaccBanner {
     }
     $hr = "  $e[38;2;255;94;168m──────────────────────────────────────────────────────────$rs"
     Write-Host ""
-    Write-Host "  $e[1;38;2;57;208;216m猫e/acc (CatEacc)$rs $e[38;2;220;228;238m· ZeroLeak Docker 双容器物理断网锁一键启动$rs $e[1;38;2;245;197;66mv1.0.1$rs"
+    Write-Host "  $e[1;38;2;57;208;216m猫e/acc (CatEacc)$rs $e[38;2;220;228;238m- ZeroLeak Docker 双容器物理断网锁一键启动$rs $e[1;38;2;245;197;66mv1.0.1$rs"
     Write-Host $hr
     Write-Host "  $e[38;2;121;192;255mGitHub:  $rs$e[38;2;88;166;255mhttps://github.com/CatEacc/ZeroLeak$rs"
     Write-Host "  $e[38;2;121;192;255mChannel: $rs$e[38;2;88;166;255mhttps://t.me/CatCryptoMaster$rs"
@@ -72,22 +72,97 @@ function Show-CatEaccBanner {
 try { $Host.UI.RawUI.BackgroundColor = "Black"; Clear-Host } catch {}
 Show-CatEaccBanner
 
+function Add-DockerToPath {
+    foreach ($dir in @("D:\Docker\Program\resources\bin", "C:\Program Files\Docker\Docker\resources\bin")) {
+        if ((Test-Path (Join-Path $dir "docker.exe")) -and ($env:PATH -notlike "*$dir*")) {
+            $env:PATH = "$dir;$env:PATH"
+        }
+    }
+}
+
+function Find-DockerDesktopExe {
+    $exeCandidates = @(
+        "D:\Docker\Program\Docker Desktop.exe",
+        "C:\Program Files\Docker\Docker\Docker Desktop.exe",
+        (Join-Path $env:ProgramFiles "Docker\Docker\Docker Desktop.exe")
+    )
+    foreach ($p in $exeCandidates) {
+        if ($p -and (Test-Path $p)) { return $p }
+    }
+    return $null
+}
+
+Add-DockerToPath
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
-    Write-Host "[未检测到 Docker] 请先安装 Docker Desktop（免费）：" -ForegroundColor Red
-    Write-Host "  1. 官网下载：https://www.docker.com/products/docker-desktop/"
-    Write-Host '  2. 管理员终端安装到 D 盘：'
-    Write-Host '     winget install -e --id Docker.DockerDesktop --custom "install --accept-license --installation-dir=D:\Docker\Program --wsl-default-data-root=D:\Docker\Data"'
-    Write-Host ""
-    Read-Host "按回车键退出"
-    exit 1
+    Write-Host "[未检测到 Docker Desktop] 本模式需要免费的 Docker Desktop 运行环境。" -ForegroundColor Yellow
+    $hasD = Test-Path "D:\"
+    $installHint = if ($hasD) { "D:\Docker（不占 C 盘）" } else { "C:\Program Files\Docker" }
+    $ans = (Read-Host "是否现在一键自动下载并安装到 $installHint？[回车确认 / 输入 n 取消]").Trim().ToLower()
+    if ($ans -eq "n" -or $ans -eq "no") {
+        Write-Host "已取消自动安装。可随时到 https://www.docker.com/products/docker-desktop/ 手动下载。" -ForegroundColor Gray
+        Read-Host "按回车键退出"
+        exit 1
+    }
+    $customArgs = if ($hasD) {
+        'install --accept-license --installation-dir=D:\Docker\Program --wsl-default-data-root=D:\Docker\Data'
+    } else {
+        'install --accept-license'
+    }
+    if (Get-Command winget -ErrorAction SilentlyContinue) {
+        Write-Host "[自动安装] 正在调用 winget 安装 Docker Desktop（会弹一次 UAC 授权，请点是）..." -ForegroundColor Cyan
+        $wArgs = "install -e --id Docker.DockerDesktop --accept-package-agreements --accept-source-agreements --custom `"$customArgs`""
+        try {
+            $wp = Start-Process -FilePath "winget.exe" -ArgumentList $wArgs -Verb RunAs -PassThru -Wait
+        } catch {
+            Write-Host "[已取消 UAC 或调用失败] $($_.Exception.Message)" -ForegroundColor Red
+            Read-Host "按回车键退出"
+            exit 1
+        }
+    } else {
+        $installer = Join-Path $env:TEMP "DockerDesktopInstaller.exe"
+        Write-Host "[自动下载] 正在下载官方 Docker Desktop 安装包..." -ForegroundColor Cyan
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        Invoke-WebRequest -Uri "https://desktop.docker.com/win/main/amd64/Docker%20Desktop%20Installer.exe" -OutFile $installer -UseBasicParsing
+        Write-Host "[自动安装] 正在运行官方安装程序（请按提示点是）..." -ForegroundColor Cyan
+        Start-Process -FilePath $installer -ArgumentList $customArgs -Verb RunAs -Wait
+    }
+    Add-DockerToPath
+    if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
+        Write-Host "[提示] Docker Desktop 已安装完成。如首次启用了 WSL2，请重启电脑后再运行一次本脚本即可秒开。" -ForegroundColor Yellow
+        Read-Host "按回车键退出"
+        exit 0
+    }
+    Write-Host "[完成] Docker Desktop 安装成功！" -ForegroundColor Green
 }
 
 docker info *> $null
 if ($LASTEXITCODE -ne 0) {
-    Write-Host "[Docker 未运行] 请先打开桌面上的 Docker Desktop，等左下角状态变绿后再双击本脚本。" -ForegroundColor Yellow
-    Write-Host ""
-    Read-Host "按回车键退出"
-    exit 1
+    $ddExe = Find-DockerDesktopExe
+    if ($ddExe) {
+        Write-Host "[自动启动] 检测到 Docker 未运行，正在为你自动拉起 Docker Desktop..." -ForegroundColor Cyan
+        Start-Process -FilePath $ddExe
+        $ready = $false
+        for ($sec = 3; $sec -le 90; $sec += 3) {
+            Start-Sleep -Seconds 3
+            docker info *> $null
+            if ($LASTEXITCODE -eq 0) {
+                $ready = $true
+                break
+            }
+            Write-Host ("  正在等待 Docker 引擎就绪... ({0}s / 90s)" -f $sec) -ForegroundColor DarkGray
+        }
+        if (-not $ready) {
+            Write-Host "[超时] 等待 90 秒后 Docker 仍未就绪，请检查 Docker Desktop 窗口是否弹出首次协议或提示重启。" -ForegroundColor Yellow
+            Read-Host "按回车键退出"
+            exit 1
+        }
+        Write-Host "[就绪] Docker 引擎已启动，继续部署沙箱！" -ForegroundColor Green
+        Write-Host ""
+    } else {
+        Write-Host "[Docker 未运行] 请先打开桌面上的 Docker Desktop，等左下角状态变绿后再运行。" -ForegroundColor Yellow
+        Read-Host "按回车键退出"
+        exit 1
+    }
 }
 
 $envPath = Join-Path $workDir ".env"
