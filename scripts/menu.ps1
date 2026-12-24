@@ -54,16 +54,23 @@ function Show-CatEaccMenuBanner {
     Write-Host "  $e[38;2;121;192;255mGitHub:  $rs$e[38;2;88;166;255mhttps://github.com/CatEacc/ZeroLeak$rs"
     Write-Host "  $e[38;2;121;192;255mChannel: $rs$e[38;2;88;166;255mhttps://t.me/CatCryptoMaster$rs"
     Write-Host $hr
+    $cMode = "$e[1;38;2;57;208;216m"
+    $cTool = "$e[1;38;2;121;192;255m"
+    $cMain = "$e[38;2;230;237;243m"
+    $cDim  = "$e[38;2;139;148;158m"
+    $cExit = "$e[38;2;110;118;129m"
     Write-Host ""
-    Write-Host "  [1] 模式 A：下载/更新并启动 ZeroLeak.exe（桌面单文件 · 6项体检 + 独立浏览器）" -ForegroundColor Cyan
-    Write-Host "  [2] 模式 B：Docker 轻量纯浏览器（双容器物理断网锁 · 端口 3000 · 省内存）" -ForegroundColor Magenta
-    Write-Host "  [3] 模式 C：Docker 全能 Linux 桌面（Chrome + 官方 Claude Desktop + Claude Code · 建议 16GB+ 内存）" -ForegroundColor Blue
-    Write-Host "  [4] 运行 Docker 断网锁 5 项一键验收（verify.bat）" -ForegroundColor Green
-    Write-Host "  [5] 升级 Docker 隔离内核 / 重建桌面镜像" -ForegroundColor Yellow
-    Write-Host "  [6] 停止 Docker 沙箱（保留登录 Cookie）" -ForegroundColor Gray
-    Write-Host "  [7] 一键多开第 2 套 Docker 沙箱（独立文件夹与端口）" -ForegroundColor White
-    Write-Host "  [8] 一键同步 / 恢复 Windows 系统时区（美西/美东/台湾/日本/北京时间）" -ForegroundColor DarkCyan
-    Write-Host "  [0] 退出" -ForegroundColor DarkGray
+    Write-Host "  ${cMode}[1]$rs ${cMain}模式 A：下载/更新并启动 ZeroLeak.exe$rs ${cDim}（桌面单文件 · 6项体检 + 独立浏览器）$rs"
+    Write-Host "  ${cMode}[2]$rs ${cMain}模式 B：Docker 轻量纯浏览器$rs ${cDim}（双容器物理断网锁 · 端口 3000 · 省内存）$rs"
+    Write-Host "  ${cMode}[3]$rs ${cMain}模式 C：Docker 全能 Linux 桌面$rs ${cDim}（Chrome + 官方 Claude Desktop + Claude Code · 建议 16GB+ 内存）$rs"
+    Write-Host ""
+    Write-Host "  ${cTool}[4]$rs ${cMain}运行 Docker 断网锁 5 项一键验收$rs ${cDim}（verify.bat）$rs"
+    Write-Host "  ${cTool}[5]$rs ${cMain}升级 Docker 隔离内核 / 重建桌面镜像$rs"
+    Write-Host "  ${cTool}[6]$rs ${cMain}停止 Docker 沙箱$rs ${cDim}（保留登录 Cookie）$rs"
+    Write-Host "  ${cTool}[7]$rs ${cMain}一键多开第 2 套 Docker 沙箱$rs ${cDim}（独立文件夹与端口）$rs"
+    Write-Host "  ${cTool}[8]$rs ${cMain}一键同步 / 恢复 Windows 系统时区$rs ${cDim}（美西/美东/台湾/日本/北京时间）$rs"
+    Write-Host ""
+    Write-Host "  ${cExit}[0] 退出$rs"
     Write-Host ""
 }
 
