@@ -46,7 +46,7 @@ services:
       - HTTPS_PROXY=http://127.0.0.1:10809
       - ALL_PROXY=socks5h://127.0.0.1:10809
       - NO_PROXY=localhost,127.0.0.1
-      - CHROME_CLI=--proxy-server=http://127.0.0.1:10809 --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic https://claude.ai
+      - CHROME_CLI=--proxy-server=http://127.0.0.1:10809 --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic https://cateacc.github.io/check.html
     volumes:
       - claude_sandbox_profile:/config
 
