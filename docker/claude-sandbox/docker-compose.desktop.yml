@@ -44,7 +44,7 @@ services:
       - LANG=en_US.UTF-8
       - LC_ALL=en_US.UTF-8
       - LANGUAGE=en_US:en
-      - TITLE=Workstation
+      - TITLE=CatEacc ZeroLeak
       - SELKIES_USE_BROWSER_CURSORS=true
       - SELKIES_VIDEO_FULLCOLOR=true
       - SELKIES_FRAMERATE=60,8-120
@@ -57,6 +57,11 @@ services:
       - ./workspace:/config/workspace
       - ./chromium-policies/managed_policies.json:/etc/opt/chrome/policies/managed/managed_policies.json:ro
       - ./chromium-policies/managed_policies.json:/etc/chromium/policies/managed/managed_policies.json:ro
+      - ./assets/favicon.ico:/usr/share/selkies/web/favicon.ico:ro
+      - ./assets/icon.png:/usr/share/selkies/web/icon.png:ro
+      - ./assets/icon.png:/usr/share/selkies/web/icon-512.png:ro
+      - ./assets/favicon.ico:/usr/share/selkies/www/favicon.ico:ro
+      - ./assets/icon.png:/usr/share/selkies/www/icon.png:ro
 
 volumes:
   claude_desktop_profile:
