@@ -3,46 +3,38 @@
 [![Release](https://img.shields.io/github/v/release/CatEacc/ZeroLeak?style=flat-square&label=Release)](https://github.com/CatEacc/ZeroLeak/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/CatEacc/ZeroLeak/build.yml?branch=main&style=flat-square&label=CI%20Build)](https://github.com/CatEacc/ZeroLeak/actions/workflows/build.yml)
 [![License](https://img.shields.io/github/license/CatEacc/ZeroLeak?style=flat-square)](LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-555?style=flat-square)](#纯新手-3-步隔离防封不用懂技术)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-555?style=flat-square)](#一键安装与启动无需手动-git-clone)
 
 **Claude / ChatGPT / Codex 零泄露防封隔离沙箱**：专门解决“明明买了干净美国节点甚至真家宽，依然因为浏览器串 Cookie、代理闪断回退国内 IP 或终端悄悄直连而连坐封号”的问题。
 
-提供轻重双模式：**约 75KB 轻量单文件 EXE（双击即用）** 与 **Docker 双容器物理断网锁（`iptables OUTPUT DROP`，代理掉线 0 字节泄露）**。
+提供轻重双模式：**约 108KB 轻量单文件 EXE（自带黑猫盾徽与一键时区同步）** 与 **Docker 双容器物理断网锁（`iptables OUTPUT DROP`，代理掉线 0 字节泄露）**。
 
-![ZeroLeak 双模式零泄露防封工作台与物理断网锁一键验收](docs/zeroleak_preview.png)
+![ZeroLeak 零泄露 AI 沙箱一键总控菜单与物理断网锁](docs/zeroleak_preview.png)
 
-# 纯新手 3 步隔离防封（不用懂技术）
+# 一键安装与启动（无需手动 git clone）
 
-### 第 1 步：按需二选一（90% 人选模式 A，高价值主号选模式 B）
+**Windows（打开 PowerShell 粘贴一行即可弹出总控菜单）：**
+
+```powershell
+irm https://raw.githubusercontent.com/CatEacc/ZeroLeak/main/install.ps1 | iex
+```
+
+**macOS / Linux（打开终端粘贴一行）：**
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/CatEacc/ZeroLeak/main/install.sh)
+```
+
+> 菜单内置 `[1]` 下载并启动桌面 `ZeroLeak.exe`、`[2]` 一键拉起 Docker 物理断网锁（免装 Git）、`[3]` 5 项掐断验收、`[4]` 升级浏览器内核、`[5]` 停止沙箱、`[6]` 一键复制多开、`[7]` 一键同步/恢复 Windows 系统时区。
+>
+> 不想敲命令？Windows 也可直接去 [Releases](https://github.com/CatEacc/ZeroLeak/releases) 下载 `ZeroLeak.exe` 到桌面双击即用。
+
+# 模式怎么选（90% 人选模式 A，高价值主号选模式 B）
 
 | 模式 | 适合谁 | 核心防封机制 | 支持平台 |
 | :--- | :--- | :--- | :--- |
-| **模式 A：轻量版（约 75KB 单文件 EXE / CLI）** | 日常多号、不想装 Docker | 原生 Chrome 独立 Profile 隔离 + 双库家宽体检 + `claude.ai` 实见出口比对 + 代理离线拦截 | Windows (.NET 4.8) / macOS / Linux |
+| **模式 A：轻量版（约 108KB 单文件 EXE / CLI）** | 日常多号、不想装 Docker | 原生 Chrome 独立 Profile 隔离 + 双库家宽体检 + `claude.ai` 实见出口比对 + 一键同步时区 + 代理离线拦截 | Windows (.NET 4.8) / macOS / Linux |
 | **模式 B：硬核版（Docker 双容器物理断网锁）** | Claude Max / 高价值主号 / 开发者 | 内置 Xray-core + `iptables OUTPUT DROP` 网卡级断网锁（含内置 DNS 封死），代理闪断 **0 字节回退直连** | Windows / macOS / Linux (Docker) |
-
-**模式 A（Windows 免安装，直接下载约 75KB 的 `ZeroLeak.exe` 到桌面双击即用）：**
-
-直接去 [Releases](https://github.com/CatEacc/ZeroLeak/releases) 下载 `ZeroLeak.exe`，或在 PowerShell 粘贴下面一行自动下到桌面：
-
-```powershell
-irm https://github.com/CatEacc/ZeroLeak/releases/latest/download/ZeroLeak.exe -OutFile "$HOME\Desktop\ZeroLeak.exe"
-```
-
-macOS / Linux 无依赖 CLI 用法：
-
-```bash
-bash scripts/zeroleak.sh --name claude_main --proxy socks5://127.0.0.1:10808
-```
-
-**模式 B（Docker 双容器物理断网锁，粘贴一条 `vless://` 30 秒拉起隔离密室）：**
-
-```bash
-git clone https://github.com/CatEacc/ZeroLeak.git
-cd ZeroLeak/docker/claude-sandbox
-
-# Windows 直接双击 start.bat；macOS / Linux 运行：
-bash start.sh
-```
 
 > 还没买 VPS？自建机房推荐（含 AFF 官网同价）：[搬瓦工 BandwagonHost（优惠码 `BWHCGLUKKB` 立减 6.77%）](https://bandwagonhost.com/aff.php?aff=86554) · [DMIT 美西 / 亚太三网优化](https://www.dmit.io/aff.php?aff=27495)
 >
@@ -62,7 +54,7 @@ bash start.sh
 # 核心特点
 
 - **物理级 Kill Switch**：Docker 守门员容器执行 `iptables OUTPUT DROP` 并封死内置 DNS `127.0.0.11`，哪怕代理崩溃重启那 1~2 秒也绝对 0 字节回退直连。
-- **约 75KB 单文件零侵入**：Windows 轻量版基于原生 .NET 4.8，不装虚拟网卡、不弹 UAC、没有臃肿 Electron 壳子。
+- **约 108KB 单文件零侵入**：Windows 轻量版基于原生 .NET 4.8，内置暗夜黑猫盾徽与一键同步/恢复系统时区，不装虚拟网卡、不弹 UAC（仅同步系统时区时按需授权）、没有臃肿 Electron 壳子。
 - **Claude 实见出口比对**：体检阶段直接比对 `claude.ai/cdn-cgi/trace` 与常规查询 IP，一眼揪出“分流分裂”和“IPv4 是家宽但 IPv6 走了机房段”的隐蔽风控坑。
 - **原生 Chrome 真指纹隔离**：每个账号独立 Profile 目录彻底隔断 Cookie 与本地存储，保留真实硬件指纹不做易风控魔改。
 - **隔离 AI CLI 终端（防 Claude Code 静默直连）**：一键拉起独立环境变量的 `Claude Code` / `Codex CLI` 终端，自动切换 HTTP 代理并注入 `NODE_USE_ENV_PROXY=1`，避免用 SOCKS5 时悄悄直连。
@@ -83,7 +75,7 @@ bash start.sh
 <details>
 <summary>2. 为什么 Windows 模式 A 里“系统时区”显示黄色 WARN？</summary>
 
-实测 Windows 版 Chrome 会忽略 `TZ` 环境变量，始终读取操作系统时区。如果出口 IP 在美国而 Windows 系统时区仍是北京时间，本身就是典型风控信号。按提示把 Windows 系统时区切到出口对应时区后，直接点“重新体检”即可变绿。
+实测 Windows 版 Chrome 会忽略 `TZ` 环境变量，始终读取操作系统时区。如果出口 IP 在美国而 Windows 系统时区仍是北京时间，本身就是典型风控信号。直接点击「时区一致性核验」卡片里的 **「一键同步出口时区」**（弹一次 UAC 确认即可），1 秒自动切好并刷新变绿；用完点底部 **「恢复北京时间」** 即可还原。
 </details>
 
 <details>

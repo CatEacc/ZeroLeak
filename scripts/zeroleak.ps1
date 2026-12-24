@@ -59,7 +59,7 @@ function Show-CatEaccBanner {
     }
     $hr = "  $e[38;2;255;94;168m──────────────────────────────────────────────────────────$rs"
     Write-Host ""
-    Write-Host "  $e[1;38;2;57;208;216m猫e/acc (CatEacc)$rs $e[38;2;220;228;238m· ZeroLeak CLI 6 项防漏与家宽纯净度体检$rs $e[1;38;2;245;197;66mv1.0.0$rs"
+    Write-Host "  $e[1;38;2;57;208;216m猫e/acc (CatEacc)$rs $e[38;2;220;228;238m· ZeroLeak CLI 6 项防漏与家宽纯净度体检$rs $e[1;38;2;245;197;66mv1.0.1$rs"
     Write-Host $hr
     Write-Host "  $e[38;2;121;192;255mProfile:$rs $Name  |  $e[38;2;121;192;255mProxy:$rs $Proxy"
     Write-Host $hr

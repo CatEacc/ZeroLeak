@@ -19,6 +19,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Check shell & Python scripts syntax
         run: |
+          bash -n install.sh
           bash -n scripts/zeroleak.sh
           sh -n docker/claude-sandbox/proxy-gate/entrypoint.sh
           bash -n docker/claude-sandbox/start.sh

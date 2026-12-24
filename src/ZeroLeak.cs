@@ -107,7 +107,7 @@ namespace ZeroLeak
 
     internal static class Program
     {
-        private const string AppVersion = "v1.0.0";
+        private const string AppVersion = "v1.0.1";
         private static readonly Regex SafeIdRe = new Regex("^[a-zA-Z0-9_-]{1,40}$", RegexOptions.Compiled);
         private static readonly Regex SafeProxyRe = new Regex("^(http|https|socks5|socks5h)://[a-zA-Z0-9.\\[\\]:-]+$", RegexOptions.Compiled);
         private static readonly Regex SafeLangRe = new Regex("^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})?$", RegexOptions.Compiled);
@@ -219,7 +219,7 @@ namespace ZeroLeak
                 menu.Items.Add(exitItem);
 
                 _tray = new NotifyIcon();
-                _tray.Icon = BuildObsidianIcon();
+                _tray.Icon = LoadAppIcon();
                 _tray.Text = "ZeroLeak " + AppVersion + " · 零泄露 AI 沙箱";
                 _tray.ContextMenuStrip = menu;
                 _tray.Visible = true;
@@ -237,6 +237,17 @@ namespace ZeroLeak
         private static string GetDataDir()
         {
             return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ZeroLeak");
+        }
+
+        private static Icon LoadAppIcon()
+        {
+            try
+            {
+                Icon assoc = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+                if (assoc != null) return assoc;
+            }
+            catch { }
+            return BuildObsidianIcon();
         }
 
         private static Icon BuildObsidianIcon()
@@ -544,6 +555,48 @@ namespace ZeroLeak
                     }
                     Process.Start("explorer.exe", target);
                     WriteJson(resp, 200, new { ok = true });
+                    return;
+                }
+
+                if (req.HttpMethod == "POST" && path == "/api/timezone/sync")
+                {
+                    Dictionary<string, object> payload = Json.Deserialize<Dictionary<string, object>>(ReadBody(req));
+                    string iana = payload != null && payload.ContainsKey("iana") ? Convert.ToString(payload["iana"]).Trim() : "";
+                    string preset = payload != null && payload.ContainsKey("preset") ? Convert.ToString(payload["preset"]).Trim() : "";
+                    string winTz = ResolveWindowsTimeZone(preset == "china" ? "Asia/Shanghai" : iana);
+                    if (string.IsNullOrEmpty(winTz))
+                    {
+                        WriteJson(resp, 400, new { ok = false, error = "暂不支持自动映射该时区 (" + iana + ")，请点「系统时区设置」手动选择" });
+                        return;
+                    }
+                    string tzErr = ApplyWindowsTimeZone(winTz);
+                    if (tzErr != null)
+                    {
+                        WriteJson(resp, 400, new { ok = false, error = tzErr });
+                        return;
+                    }
+                    TimeZoneInfo.ClearCachedData();
+                    WriteJson(resp, 200, new
+                    {
+                        ok = true,
+                        windowsTz = winTz,
+                        localTz = TimeZoneInfo.Local.DisplayName,
+                        message = preset == "china" ? "已恢复北京时间 (China Standard Time)" : ("已同步系统时区为 " + winTz)
+                    });
+                    return;
+                }
+
+                if (req.HttpMethod == "POST" && path == "/api/timezone/settings")
+                {
+                    try
+                    {
+                        Process.Start(new ProcessStartInfo("ms-settings:dateandtime") { UseShellExecute = true });
+                        WriteJson(resp, 200, new { ok = true, message = "已打开 Windows 日期与时间设置" });
+                    }
+                    catch (Exception ex)
+                    {
+                        WriteJson(resp, 500, new { ok = false, error = "无法打开系统设置: " + ex.Message });
+                    }
                     return;
                 }
 
@@ -1056,6 +1109,99 @@ namespace ZeroLeak
             psi.EnvironmentVariables["LANG"] = lang;
             Process.Start(psi);
             return null;
+        }
+
+        private static string ResolveWindowsTimeZone(string iana)
+        {
+            if (string.IsNullOrEmpty(iana)) return null;
+            Dictionary<string, string> map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                // US & Canada
+                { "America/Los_Angeles", "Pacific Standard Time" },
+                { "America/Vancouver", "Pacific Standard Time" },
+                { "America/Tijuana", "Pacific Standard Time" },
+                { "America/Denver", "Mountain Standard Time" },
+                { "America/Phoenix", "US Mountain Standard Time" },
+                { "America/Chicago", "Central Standard Time" },
+                { "America/Dallas", "Central Standard Time" },
+                { "America/Houston", "Central Standard Time" },
+                { "America/Winnipeg", "Central Standard Time" },
+                { "America/New_York", "Eastern Standard Time" },
+                { "America/Toronto", "Eastern Standard Time" },
+                { "America/Detroit", "Eastern Standard Time" },
+                { "America/Miami", "Eastern Standard Time" },
+                { "America/Anchorage", "Alaskan Standard Time" },
+                { "Pacific/Honolulu", "Hawaiian Standard Time" },
+                // Asia & Oceania
+                { "Asia/Shanghai", "China Standard Time" },
+                { "Asia/Chongqing", "China Standard Time" },
+                { "Asia/Hong_Kong", "China Standard Time" },
+                { "Asia/Macau", "China Standard Time" },
+                { "Asia/Taipei", "Taipei Standard Time" },
+                { "Asia/Tokyo", "Tokyo Standard Time" },
+                { "Asia/Seoul", "Korea Standard Time" },
+                { "Asia/Singapore", "Singapore Standard Time" },
+                { "Asia/Kuala_Lumpur", "Singapore Standard Time" },
+                { "Asia/Bangkok", "SE Asia Standard Time" },
+                { "Asia/Ho_Chi_Minh", "SE Asia Standard Time" },
+                { "Asia/Jakarta", "SE Asia Standard Time" },
+                { "Asia/Kolkata", "India Standard Time" },
+                { "Asia/Dubai", "Arabian Standard Time" },
+                { "Australia/Sydney", "AUS Eastern Standard Time" },
+                { "Australia/Melbourne", "AUS Eastern Standard Time" },
+                { "Pacific/Auckland", "New Zealand Standard Time" },
+                // Europe
+                { "Europe/London", "GMT Standard Time" },
+                { "Europe/Dublin", "GMT Standard Time" },
+                { "Europe/Lisbon", "GMT Standard Time" },
+                { "Europe/Paris", "Romance Standard Time" },
+                { "Europe/Brussels", "Romance Standard Time" },
+                { "Europe/Madrid", "Romance Standard Time" },
+                { "Europe/Berlin", "W. Europe Standard Time" },
+                { "Europe/Frankfurt", "W. Europe Standard Time" },
+                { "Europe/Amsterdam", "W. Europe Standard Time" },
+                { "Europe/Zurich", "W. Europe Standard Time" },
+                { "Europe/Rome", "W. Europe Standard Time" },
+                { "Europe/Stockholm", "W. Europe Standard Time" },
+                { "Europe/Warsaw", "Central European Standard Time" },
+                { "Europe/Helsinki", "FLE Standard Time" },
+                { "Europe/Moscow", "Russian Standard Time" },
+                { "Europe/Istanbul", "Turkey Standard Time" },
+                { "UTC", "UTC" },
+                { "Etc/UTC", "UTC" }
+            };
+            string winTz;
+            return map.TryGetValue(iana, out winTz) ? winTz : null;
+        }
+
+        private static string ApplyWindowsTimeZone(string winTzId)
+        {
+            string tzutil = Path.Combine(Environment.SystemDirectory, "tzutil.exe");
+            ProcessStartInfo psi = new ProcessStartInfo();
+            psi.FileName = File.Exists(tzutil) ? tzutil : "tzutil.exe";
+            psi.Arguments = "/s \"" + winTzId + "\"";
+            psi.UseShellExecute = true;
+            psi.Verb = "runas";
+            psi.WindowStyle = ProcessWindowStyle.Hidden;
+            try
+            {
+                using (Process proc = Process.Start(psi))
+                {
+                    if (proc == null) return "无法启动 tzutil.exe";
+                    if (!proc.WaitForExit(15000)) return "修改时区超时";
+                    if (proc.ExitCode != 0) return "tzutil 执行失败 (exit " + proc.ExitCode + ")";
+                    return null;
+                }
+            }
+            catch (System.ComponentModel.Win32Exception wex)
+            {
+                if (wex.NativeErrorCode == 1223) return "已取消 UAC 授权，可点「系统时区设置」手动切换";
+                return "修改时区失败: " + wex.Message;
+            }
+            catch (Exception ex)
+            {
+                return "修改时区失败: " + ex.Message;
+            }
         }
     }
 }
