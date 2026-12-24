@@ -41,7 +41,11 @@ services:
       - TZ=${SANDBOX_TZ:-America/Los_Angeles}
       - LANG=en_US.UTF-8
       - LC_ALL=en_US.UTF-8
-      - TITLE=Claude Zero-Leak Sandbox
+      - LANGUAGE=en_US:en
+      - TITLE=Workstation
+      - SELKIES_USE_BROWSER_CURSORS=true
+      - SELKIES_VIDEO_FULLCOLOR=true
+      - SELKIES_FRAMERATE=60,8-120
       - HTTP_PROXY=http://127.0.0.1:10809
       - HTTPS_PROXY=http://127.0.0.1:10809
       - ALL_PROXY=socks5h://127.0.0.1:10809
@@ -49,6 +53,7 @@ services:
       - CHROME_CLI=--proxy-server=http://127.0.0.1:10809 --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic https://cateacc.github.io/check.html
     volumes:
       - claude_sandbox_profile:/config
+      - ./chromium-policies/managed_policies.json:/etc/chromium/policies/managed/managed_policies.json:ro
 
 volumes:
   claude_sandbox_profile:

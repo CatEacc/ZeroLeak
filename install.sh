@@ -65,9 +65,9 @@ BANNER
 
 sync_docker_files() {
     local target="$1"
-    mkdir -p "${target}/proxy-gate"
+    mkdir -p "${target}/proxy-gate" "${target}/chromium-policies"
     echo "  正在拉取最新 Docker 断网锁文件到 ${target} ..."
-    for rel in docker-compose.yml start.sh verify.sh proxy-gate/Dockerfile proxy-gate/entrypoint.sh proxy-gate/vless_to_xray.py; do
+    for rel in docker-compose.yml start.sh verify.sh chromium-policies/managed_policies.json proxy-gate/Dockerfile proxy-gate/entrypoint.sh proxy-gate/vless_to_xray.py; do
         curl -fsSL "${RAW_BASE}/docker/claude-sandbox/${rel}" -o "${target}/${rel}"
     done
     chmod +x "${target}/start.sh" "${target}/verify.sh" "${target}/proxy-gate/entrypoint.sh"
