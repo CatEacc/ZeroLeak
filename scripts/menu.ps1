@@ -81,7 +81,7 @@ function Sync-DockerSandboxFiles {
     Write-Host "  正在拉取最新 Docker 断网锁文件到 $TargetDir ..." -ForegroundColor Cyan
     $ts = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
     foreach ($rel in $files) {
-        $url = "$RawBase/docker/claude-sandbox/$rel?t=$ts"
+        $url = "$RawBase/docker/claude-sandbox/${rel}?t=$ts"
         $dst = Join-Path $TargetDir ($rel -replace '/', '\')
         if ($rel -like "*.bat") {
             $resp = Invoke-WebRequest -Uri $url -UseBasicParsing

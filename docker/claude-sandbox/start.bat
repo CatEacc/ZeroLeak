@@ -140,7 +140,7 @@ if (-not (Get-Service -Name "vmcompute" -ErrorAction SilentlyContinue)) {
     $vAns = (Read-Host "是否现在一键自动开启 WSL2 与虚拟机平台（会弹一次 UAC 授权，完成后需重启电脑）？[回车确认 / 输入 n 取消]").Trim().ToLower()
     if ($vAns -ne "n" -and $vAns -ne "no") {
         Write-Host "[自动开启] 正在启用 Microsoft-Windows-Subsystem-Linux 与 VirtualMachinePlatform..." -ForegroundColor Cyan
-        $enableCmd = 'dism.exe /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart; dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart'
+        $enableCmd = 'dism.exe /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart; dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart; exit $LASTEXITCODE'
         try {
             $ep = Start-Process -FilePath "powershell.exe" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -Command `"$enableCmd`"" -Verb RunAs -PassThru -Wait
             if ($ep.ExitCode -eq 0 -or $ep.ExitCode -eq 3010) {
