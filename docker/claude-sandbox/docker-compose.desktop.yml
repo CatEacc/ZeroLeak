@@ -29,6 +29,8 @@ services:
       context: ./desktop
       dockerfile: Dockerfile
     restart: unless-stopped
+    security_opt:
+      - seccomp:unconfined
     cap_drop:
       - NET_RAW
     network_mode: "service:proxy-gate"
