@@ -116,6 +116,7 @@ chown -R abc:abc /config/Desktop /config/workspace
 # Autostart helper: once XFCE session + gvfs are up, mark all Desktop launchers trusted
 cat > /usr/local/bin/zeroleak-trust-desktop <<'EOF'
 #!/usr/bin/env bash
+sleep 2
 for f in /config/Desktop/*.desktop; do
   [ -f "$f" ] || continue
   cs="$(sha256sum "$f" | awk '{print $1}')"

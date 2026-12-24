@@ -141,7 +141,11 @@ docker compose exec -T proxy-gate curl -s --noproxy '*' --max-time 3 https://1.1
   4. `Update Claude`：通过代理一键升级官方 Claude Desktop 与 Claude Code CLI。
 - **关于中文显示与英文界面的风险提示**：
   - 容器已预装 `fonts-noto-cjk` 中文字体，**中文聊天、粘贴、看中文文档完全正常无方块**，但操作系统与浏览器底层严格锁死 `en_US.UTF-8`（避免美国 IP + `zh-CN` 语言头触发风控）。
-  - 如确需看中文界面，仅建议在网页版 Chrome 中按需使用翻译扩展，但**需知晓风险**：安装扩展会增加浏览器指纹独特性与 DOM 变动特征，**登录、验证、付款页面严禁启用**；同时切勿修改系统/浏览器语言为 `zh-CN`，也切勿解包篡改 Claude Desktop 的 `app.asar`。
+  - 如确需看中文界面，仅建议在网页版 Chrome 中按需使用翻译扩展，但**需知晓风险**：安装扩展会增加浏览器指纹独特性与 DOM 变动特征，**登录、验证、付款页面严禁启用**；同时切勿修改系统/浏览器语言为 `zh-CN`，也切勿解包篡改 Claude Desktop 的 `app.asar` 或开启 CDP 注入汉化补丁。
+- **桌面操作与持久化小贴士**：
+  - **窗口自由拖大小**：在 XFCE 桌面里直接按住 **`Alt` + 鼠标右键** 在终端或任意窗口内拖动即可顺滑调整大小（比抠细边框方便）；点窗口右上角 **`+`** 或双击标题栏可最大化。
+  - **终端字体缩放**：在终端内按 `Ctrl + Shift + =` 放大、`Ctrl + -` 缩小（或菜单栏 `View -> Zoom In / Zoom Out`）。
+  - **重启免重登**：Chrome、Claude、ChatGPT、官方 Claude Desktop 和 Claude Code 的登录状态全保存在独立 Docker 持久化数据卷中，日常停止沙箱、重启电脑或重建容器均无需重新登录（只要不手动执行带 `-v` 的删卷命令）。
 
 ---
 

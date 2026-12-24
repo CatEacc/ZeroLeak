@@ -1,11 +1,11 @@
-﻿# ZeroLeak Windows 一键总控菜单 (CatEacc)
+# ZeroLeak Windows 一键总控菜单 (CatEacc)
 # Usage: irm https://raw.githubusercontent.com/CatEacc/ZeroLeak/main/install.ps1 | iex
 
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$Version = "v1.0.1"
+$Version = "v1.1.0"
 $RawBase = "https://raw.githubusercontent.com/CatEacc/ZeroLeak/main"
 $SandboxDir = Join-Path $HOME "ZeroLeak\claude-sandbox"
 $DesktopDir = Join-Path $HOME "ZeroLeak\claude-desktop"

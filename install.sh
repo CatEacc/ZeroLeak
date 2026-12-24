@@ -4,7 +4,7 @@
 
 set -euo pipefail
 
-VERSION="v1.0.1"
+VERSION="v1.1.0"
 RAW_BASE="https://raw.githubusercontent.com/CatEacc/ZeroLeak/main"
 BASE_DIR="${HOME}/ZeroLeak"
 SANDBOX_DIR="${BASE_DIR}/claude-sandbox"
