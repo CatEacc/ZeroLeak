@@ -135,31 +135,32 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
     Write-Host "[完成] Docker Desktop 安装成功！" -ForegroundColor Green
 }
 
+if (-not (Get-Service -Name "vmcompute" -ErrorAction SilentlyContinue)) {
+    Write-Host "[未启用虚拟机平台] Docker Desktop 依赖 Windows 虚拟机平台 (WSL2)，当前电脑尚未开启。" -ForegroundColor Yellow
+    $vAns = (Read-Host "是否现在一键自动开启 WSL2 与虚拟机平台（会弹一次 UAC 授权，完成后需重启电脑）？[回车确认 / 输入 n 取消]").Trim().ToLower()
+    if ($vAns -ne "n" -and $vAns -ne "no") {
+        Write-Host "[自动开启] 正在启用 Microsoft-Windows-Subsystem-Linux 与 VirtualMachinePlatform..." -ForegroundColor Cyan
+        $enableCmd = 'dism.exe /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart; dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart'
+        try {
+            $ep = Start-Process -FilePath "powershell.exe" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -Command `"$enableCmd`"" -Verb RunAs -PassThru -Wait
+            if ($ep.ExitCode -eq 0 -or $ep.ExitCode -eq 3010) {
+                Write-Host ""
+                Write-Host "[完成] 已成功开启 WSL2 与虚拟机平台！" -ForegroundColor Green
+                Write-Host "请先重启一次电脑使系统功能生效，重启后再运行一键菜单选 [2] 即可自动启动 Docker。" -ForegroundColor Yellow
+            } else {
+                Write-Host "[提示] 系统返回码 $($ep.ExitCode)，如已开启请重启电脑，或在 BIOS 中确认已开启 CPU 虚拟化 (VT-x / SVM)。" -ForegroundColor Yellow
+            }
+        } catch {
+            Write-Host "[已取消或失败] $($_.Exception.Message)" -ForegroundColor Red
+        }
+        Read-Host "按回车键退出"
+        exit 0
+    }
+}
+
+Write-Host "正在检测 Docker 引擎状态..." -ForegroundColor DarkGray
 docker info *> $null
 if ($LASTEXITCODE -ne 0) {
-    if (-not (Get-Service -Name "vmcompute" -ErrorAction SilentlyContinue)) {
-        Write-Host "[未启用虚拟机平台] Docker Desktop 依赖 Windows 虚拟机平台 (WSL2)，当前电脑尚未开启。" -ForegroundColor Yellow
-        $vAns = (Read-Host "是否现在一键自动开启 WSL2 与虚拟机平台（会弹一次 UAC 授权，完成后需重启电脑）？[回车确认 / 输入 n 取消]").Trim().ToLower()
-        if ($vAns -ne "n" -and $vAns -ne "no") {
-            Write-Host "[自动开启] 正在启用 Microsoft-Windows-Subsystem-Linux 与 VirtualMachinePlatform..." -ForegroundColor Cyan
-            $enableCmd = 'dism.exe /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart; dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart'
-            try {
-                $ep = Start-Process -FilePath "powershell.exe" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -Command `"$enableCmd`"" -Verb RunAs -PassThru -Wait
-                if ($ep.ExitCode -eq 0 -or $ep.ExitCode -eq 3010) {
-                    Write-Host ""
-                    Write-Host "[完成] 已成功开启 WSL2 与虚拟机平台！" -ForegroundColor Green
-                    Write-Host "请先重启一次电脑使系统功能生效，重启后再运行一键菜单选 [2] 即可自动启动 Docker。" -ForegroundColor Yellow
-                } else {
-                    Write-Host "[提示] 系统返回码 $($ep.ExitCode)，如已开启请重启电脑，或在 BIOS 中确认已开启 CPU 虚拟化 (VT-x / SVM)。" -ForegroundColor Yellow
-                }
-            } catch {
-                Write-Host "[已取消或失败] $($_.Exception.Message)" -ForegroundColor Red
-            }
-            Read-Host "按回车键退出"
-            exit 0
-        }
-    }
-
     $ddExe = Find-DockerDesktopExe
     if ($ddExe) {
         Write-Host "[自动启动] 检测到 Docker 未运行，正在为你自动拉起 Docker Desktop..." -ForegroundColor Cyan
