@@ -312,5 +312,17 @@ Write-Host "      防漏自检页面：https://cateacc.github.io/check.html" -Fo
 Write-Host "      单出口 IP 验证：https://myip.ipip.net" -ForegroundColor Gray
 Write-Host ""
 
-Start-Process $targetUrl
+$appBrowser = @(
+    (Join-Path $env:ProgramFiles "Google\Chrome\Application\chrome.exe"),
+    (Join-Path ${env:ProgramFiles(x86)} "Google\Chrome\Application\chrome.exe"),
+    (Join-Path $env:LOCALAPPDATA "Google\Chrome\Application\chrome.exe"),
+    (Join-Path ${env:ProgramFiles(x86)} "Microsoft\Edge\Application\msedge.exe"),
+    (Join-Path $env:ProgramFiles "Microsoft\Edge\Application\msedge.exe")
+) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+
+if ($appBrowser) {
+    Start-Process -FilePath $appBrowser -ArgumentList "--app=$targetUrl"
+} else {
+    Start-Process $targetUrl
+}
 Read-Host "沙箱已在后台运行，按回车键关闭本窗口"
