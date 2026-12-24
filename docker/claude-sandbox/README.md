@@ -6,7 +6,7 @@
 - **守门员容器（`proxy-gate`）**：内置官方 `Xray-core`，启动时直接用 `iptables` 把所有外网出站封死（`OUTPUT DROP` + 全端口封死 Docker 内置 DNS `127.0.0.11`），只留一条缝给你的海外节点 IP 和端口。
 - **隔离工作区（`claude-box`）**：压根没有自己的网卡，强行寄生在守门员后面（`network_mode: "service:proxy-gate"`），关掉 IPv6、锁死美国时区和纯英文系统。提供两档可选：
   - **模式 B（轻量纯浏览器 · 端口 `3000`）**：只有精简 Chromium，镜像约 1 GB，省内存，专供网页版 Claude / ChatGPT。
-  - **模式 C（全能 Linux 桌面 · 端口 `3001`）**：完整 Ubuntu XFCE 桌面，内置官方 Google Chrome、官方 Linux 版 Claude Desktop、Node.js 22 + Claude Code 终端与独立 `workspace` 目录，镜像约 5~6 GB，**建议 16 GB 内存以上电脑使用**。
+  - **模式 C（全能 Linux 桌面 · 端口 `3001`）**：完整 Ubuntu XFCE 桌面，内置官方 Google Chrome、官方 Linux 版 Claude Desktop、Node.js 22 + Claude Code 终端与独立 `workspace` 目录，镜像约 5-6 GB，**建议 16 GB 内存以上电脑使用**。
 
 ---
 
@@ -29,7 +29,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/CatEacc/ZeroLeak/main/instal
 - 选 **`[3]`** 部署/启动 **模式 C（全能 Linux 桌面）**；
 - 选 **`[4]`** 一键跑 5 项物理断网锁验收（`verify.bat` / `verify.sh`）。
 
-> 下面第 1~3 步为手动安装 Docker 与开启 WSL2 的详细参考；如果你用上面的一键命令，脚本会自动检测并替你装好，可直接跳到第 4 步或直接看模式 C 实拍。
+> 下面第 1-3 步为手动安装 Docker 与开启 WSL2 的详细参考；如果你用上面的一键命令，脚本会自动检测并替你装好，可直接跳到第 4 步或直接看模式 C 实拍。
 
 ![Claude 双容器零泄露沙箱真机实拍](claude_sandbox_preview.png)
 
@@ -158,7 +158,7 @@ docker compose exec -T proxy-gate curl -s --noproxy '*' --max-time 3 https://1.1
 
 如果除了网页版 Claude，你还想在同一套 `iptables` 物理断网锁里直接跑 **Anthropic 官方 Linux 版 Claude Desktop** 和 **Claude Code CLI**，直接运行一键总控菜单选择 **`[3] 模式 C`**（会独立部署到 `ZeroLeak/claude-desktop`，默认端口 `3001`，与模式 B 互不冲突）：
 
-- **硬件与构建说明**：镜像约 5~6 GB，首次构建需拉取 Ubuntu XFCE 底座、官方 Google Chrome、官方 Claude Desktop APT 包及 Node.js 22 / Claude Code，大约耗时 **5~7 分钟**（后续启动秒开），**建议 16 GB 内存以上的电脑使用**。
+- **硬件与构建说明**：镜像约 5-6 GB，首次构建需拉取 Ubuntu XFCE 底座、官方 Google Chrome、官方 Claude Desktop APT 包及 Node.js 22 / Claude Code，大约耗时 **5-7 分钟**（后续启动秒开），**建议 16 GB 内存以上的电脑使用**。
 - **桌面自带 4 个快捷图标**：
   1. `Chrome (Leak Check)`：强制经守门员代理打开 `cateacc.github.io/check.html`，挂载只读企业策略锁死 `en-US` 与 WebRTC。
   2. `Claude Desktop`：官方 Linux 版桌面客户端，强制走 `127.0.0.1:10809` 物理断网锁。

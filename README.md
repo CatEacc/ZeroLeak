@@ -34,8 +34,8 @@ bash <(curl -fsSL https://raw.githubusercontent.com/CatEacc/ZeroLeak/main/instal
 | 模式 | 适合谁 | 核心防封机制 | 资源占用 / 建议配置 |
 | :--- | :--- | :--- | :--- |
 | **模式 A：轻量单文件（约 108KB EXE / CLI）** | 日常多号、不想装 Docker | 原生 Chrome 独立 Profile 隔离 + 双库家宽体检 + `claude.ai` 实见出口比对 + 一键同步时区 + 代理离线拦截 | 极轻，免 Docker，任意配置即用 |
-| **模式 B：Docker 轻量纯浏览器（端口 3000）** | Claude Max / 高价值主力号（网页版） | 内置 Xray-core + `iptables OUTPUT DROP` 网卡级断网锁（含内置 DNS 封死），代理闪断 **0 字节回退直连** | 镜像约 1 GB，内存几百 MB~1 GB |
-| **模式 C：Docker 全能 Linux 桌面（端口 3001）** | 既要物理断网锁，又要跑官方 Claude Desktop + Claude Code 写代码 | 与模式 B 复用同一套 `proxy-gate` 物理断网锁，内含 XFCE 桌面 + 官方 Chrome + 官方 Linux 版 Claude Desktop + Node 22 / Claude Code 终端 + 独立 `workspace` 挂载 | 镜像约 5~6 GB，首次构建约 5~7 分钟，**建议 16 GB 内存以上电脑使用** |
+| **模式 B：Docker 轻量纯浏览器（端口 3000）** | Claude Max / 高价值主力号（网页版） | 内置 Xray-core + `iptables OUTPUT DROP` 网卡级断网锁（含内置 DNS 封死），代理闪断 **0 字节回退直连** | 镜像约 1 GB，内存几百 MB 至 1 GB |
+| **模式 C：Docker 全能 Linux 桌面（端口 3001）** | 既要物理断网锁，又要跑官方 Claude Desktop + Claude Code 写代码 | 与模式 B 复用同一套 `proxy-gate` 物理断网锁，内含 XFCE 桌面 + 官方 Chrome + 官方 Linux 版 Claude Desktop + Node 22 / Claude Code 终端 + 独立 `workspace` 挂载 | 镜像约 5-6 GB，首次构建约 5-7 分钟，**建议 16 GB 内存以上电脑使用** |
 
 > 还没买 VPS？自建机房推荐（含 AFF 官网同价）：[搬瓦工 BandwagonHost（优惠码 `BWHCGLUKKB` 立减 6.77%）](https://bandwagonhost.com/aff.php?aff=86554) · [DMIT 美西 / 亚太三网优化](https://www.dmit.io/aff.php?aff=27495)
 >
@@ -62,7 +62,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/CatEacc/ZeroLeak/main/instal
 
 # 核心特点
 
-- **物理级 Kill Switch**：Docker 守门员容器执行 `iptables OUTPUT DROP` 并封死内置 DNS `127.0.0.11`，哪怕代理崩溃重启那 1~2 秒也绝对 0 字节回退直连。
+- **物理级 Kill Switch**：Docker 守门员容器执行 `iptables OUTPUT DROP` 并封死内置 DNS `127.0.0.11`，哪怕代理崩溃重启那 1-2 秒也绝对 0 字节回退直连。
 - **约 108KB 单文件零侵入**：Windows 轻量版基于原生 .NET 4.8，内置暗夜黑猫盾徽与一键同步/恢复系统时区，不装虚拟网卡、不弹 UAC（仅同步系统时区时按需授权）、没有臃肿 Electron 壳子。
 - **Claude 实见出口比对**：体检阶段直接比对 `claude.ai/cdn-cgi/trace` 与常规查询 IP，一眼揪出“分流分裂”和“IPv4 是家宽但 IPv6 走了机房段”的隐蔽风控坑。
 - **原生 Chrome 真指纹隔离**：每个账号独立 Profile 目录彻底隔断 Cookie 与本地存储，保留真实硬件指纹不做易风控魔改。
@@ -108,7 +108,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/CatEacc/ZeroLeak/main/instal
 - **正常中文聊天完全没问题**：模式 C 已预装 `fonts-noto-cjk` 中文字体，中文对话、代码注释都不会变方块，可以直接输入或粘贴中文。
 - **为什么系统语言和浏览器必须锁 `en_US.UTF-8`**：Anthropic 与 Cloudflare 会校验 `Accept-Language`、`navigator.language` 和时区一致性；美国出口 IP 配简体中文系统语言属于高危风控特征，所以容器底层必须锁死英文。
 - **如果实在想看中文界面，有哪些取巧方案和对应风险？**
-  1. **网页版 Chrome 临时翻译插件（低~中风险，勉强可用）**：在网页端 Chrome 里按需使用翻译扩展将英文按钮翻成中文，但**务必注意风险**：任何第三方浏览器扩展都会增加浏览器指纹唯一性，并可能产生额外 DOM 改写或外部请求；**严禁在登录、验证、绑卡付款页面启用翻译插件**，用完建议关闭。
+  1. **网页版 Chrome 临时翻译插件（低至中风险，勉强可用）**：在网页端 Chrome 里按需使用翻译扩展将英文按钮翻成中文，但**务必注意风险**：任何第三方浏览器扩展都会增加浏览器指纹唯一性，并可能产生额外 DOM 改写或外部请求；**严禁在登录、验证、绑卡付款页面启用翻译插件**，用完建议关闭。
   2. **绝对不要修改浏览器/系统 `zh-CN` 语言**，也**不要强行解包汉化 Claude Desktop 的 `app.asar` 或开启 CDP 注入补丁**（会破坏签名或触发反自动化风控）。
 </details>
 
