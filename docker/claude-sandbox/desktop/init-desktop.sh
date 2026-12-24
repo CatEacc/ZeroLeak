@@ -27,7 +27,6 @@ exec "$BIN" \
   --disable-quic \
   --no-first-run \
   --no-default-browser-check \
-  --no-sandbox \
   "$TARGET"
 EOF
 chmod +x /usr/local/bin/zeroleak-chrome
