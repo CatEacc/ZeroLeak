@@ -27,7 +27,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/CatEacc/ZeroLeak/main/instal
 
 > 菜单内置 `[1]` 模式 A 下载并启动桌面 `ZeroLeak.exe`、`[2]` 模式 B 轻量纯浏览器物理断网锁（端口 3000）、`[3]` 模式 C 全能 Linux 桌面（Chrome + 官方 Claude Desktop + Claude Code，端口 3001，建议 16 GB+ 内存）、`[4]` 5 项掐断验收、`[5]` 升级内核/重建桌面、`[6]` 停止沙箱、`[7]` 一键复制多开、`[8]` 一键同步/恢复 Windows 系统时区。
 >
-> 不想敲命令？Windows 也可直接去 [Releases](https://github.com/CatEacc/ZeroLeak/releases) 下载 `ZeroLeak.exe` 到桌面双击即用。
+> 仅使用 **模式 A（免 Docker 轻量单文件版）** 且不想敲命令？Windows 也可直接去 [Releases](https://github.com/CatEacc/ZeroLeak/releases) 下载 `ZeroLeak.exe` 到桌面双击即用；如需使用 **模式 B / 模式 C（Docker 物理断网锁）**，请运行上方一行总控命令自动拉取部署。
 
 # 模式怎么选（三档按需选择）
 
