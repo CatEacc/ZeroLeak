@@ -4,6 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>ZeroLeak · 零泄露 AI 沙箱与家宽体检工作台</title>
+<link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAABgFBMVEUUFRkmKC0yNDgbHCFFSEwMDRAeICRQVFg5PEEAAABnaGxydHg4QklZXWKGh4s1KFZdYGU2Njd/f39VVVU4VnA2NjrBdecqKio4OT1Gd31GfY9mZmxjZGiqqqp+gIU1U11HaIR3eX17fIFwsahisdtra29vb3Ry0f91V+dwWrRmSI+mav5ZoKZ+6vr///+BXrODg4hJUIiIiI1dXWBVVX+bh/9XV1xSVFaWl5tQSotERH+kpKlFRkdCQkVCQkVAQENOO5k7dZA9bHqRkZWfn6WdnqI/QUKwsLa8v8E+PkA/P0Kk//OLnf+CztA1NTqKw/87Oz2R3Ng+K2KE3v3Mif+D9/hiPaIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACxJJfQAAAAgHRSTlP+/vr+9v7++voA7/X8/Ov//ykCA//Q/wa3//8p0gTz//+55///tWD/////////BP9f/8xfBv/Mud7//7XHtWBf////6yjHzCpg3rn///9g/1////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMCnENgAAAHaSURBVHjabZPVmuMwDIUlWabEmaQ0TMvMzMyM7/8oKzlJm8zs6U31nd8iOxD34tX3j+6vqfZPlqoia/fM2WmcRZjGd29KzymEQEuhinh3J04hvn7lcey0csag34mwd5NX/pBwiIB3b8P1Av9noxHEAd+CEz5bPowIh4zGGcB7UHI2QpGy2yGpTAaNdMFQtEchCMi+ajgI4wu2UsWAE6Ct7gyFpmqaSlOQ9wDSowHTA0wAZdkUZZlrBLCOlgBqC2TI78sSvZYQD5DEXwHyC1RVnllb0rMOV0C71ySuqJ3VoQOVAFU/u8wQlgAC9IBvx6e0PU+5mqj++bzWAgMAQzp97sep7a3DwxsPrq1fOl9jBiD0GZAPXnz59OfKr2+f7/xe/yu+64Fu+b7yB1uXX87nDy9crOs8iIqAsbsC9j4YroLcYx4Uh4DePZDuuEzq6aLGGdrYU7PG8h/AAtol4ESyOWOpCCiXIsktuG4RPZBj2ZGxVtcsKWwPJH05Io30pWkBse0yQ9CHY1qk47QFOA7k2OHItwJs4uBgHndw3uJH+E7dzvrc1g5CegYbCxwRIx/fbkCcEMJRWQWtRZ5EiHGyIP0QzRFIruTxRD/eWYxfNxd0TB+ePI1xFv8BcVUaZGmXUEMAAAAASUVORK5CYII=" />
 <style>
 @property --beam-angle {
   syntax: '<angle>';
@@ -550,10 +551,7 @@ html, body {
   <header class="topbar">
     <div class="brand">
       <div class="brand-mark">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f4f4f5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 2L4 5v6c0 5.5 3.4 9.7 8 11 4.6-1.3 8-5.5 8-11V5l-8-3z"/>
-          <circle cx="12" cy="12" r="2.5" fill="#4ade80" stroke="none"/>
-        </svg>
+        <img width="28" height="28" alt="ZeroLeak" style="border-radius:7px;display:block;" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAABgFBMVEUUFRkmKC0yNDgbHCFFSEwMDRAeICRQVFg5PEEAAABnaGxydHg4QklZXWKGh4s1KFZdYGU2Njd/f39VVVU4VnA2NjrBdecqKio4OT1Gd31GfY9mZmxjZGiqqqp+gIU1U11HaIR3eX17fIFwsahisdtra29vb3Ry0f91V+dwWrRmSI+mav5ZoKZ+6vr///+BXrODg4hJUIiIiI1dXWBVVX+bh/9XV1xSVFaWl5tQSotERH+kpKlFRkdCQkVCQkVAQENOO5k7dZA9bHqRkZWfn6WdnqI/QUKwsLa8v8E+PkA/P0Kk//OLnf+CztA1NTqKw/87Oz2R3Ng+K2KE3v3Mif+D9/hiPaIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACxJJfQAAAAgHRSTlP+/vr+9v7++voA7/X8/Ov//ykCA//Q/wa3//8p0gTz//+55///tWD/////////BP9f/8xfBv/Mud7//7XHtWBf////6yjHzCpg3rn///9g/1////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMCnENgAAAHaSURBVHjabZPVmuMwDIUlWabEmaQ0TMvMzMyM7/8oKzlJm8zs6U31nd8iOxD34tX3j+6vqfZPlqoia/fM2WmcRZjGd29KzymEQEuhinh3J04hvn7lcey0csag34mwd5NX/pBwiIB3b8P1Av9noxHEAd+CEz5bPowIh4zGGcB7UHI2QpGy2yGpTAaNdMFQtEchCMi+ajgI4wu2UsWAE6Ct7gyFpmqaSlOQ9wDSowHTA0wAZdkUZZlrBLCOlgBqC2TI78sSvZYQD5DEXwHyC1RVnllb0rMOV0C71ySuqJ3VoQOVAFU/u8wQlgAC9IBvx6e0PU+5mqj++bzWAgMAQzp97sep7a3DwxsPrq1fOl9jBiD0GZAPXnz59OfKr2+f7/xe/yu+64Fu+b7yB1uXX87nDy9crOs8iIqAsbsC9j4YroLcYx4Uh4DePZDuuEzq6aLGGdrYU7PG8h/AAtol4ESyOWOpCCiXIsktuG4RPZBj2ZGxVtcsKWwPJH05Io30pWkBse0yQ9CHY1qk47QFOA7k2OHItwJs4uBgHndw3uJH+E7dzvrc1g5CegYbCxwRIx/fbkCcEMJRWQWtRZ5EiHGyIP0QzRFIruTxRD/eWYxfNxd0TB+ePI1xFv8BcVUaZGmXUEMAAAAASUVORK5CYII=" />
       </div>
       <div>
         <div class="brand-title">ZeroLeak</div>
@@ -561,7 +559,7 @@ html, body {
       </div>
     </div>
     <div class="topbar-right">
-      <span class="pill"><span class="dot pass"></span><span id="metaVer">v1.0.0</span></span>
+      <span class="pill"><span class="dot pass"></span><span id="metaVer">v1.0.1</span></span>
       <button class="btn btn-ghost btn-sm" id="btnNewTop">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
         新建环境
@@ -670,6 +668,8 @@ html, body {
 
         <div class="sub-actions">
           <button class="btn btn-ghost btn-sm" id="btnOpenDir">打开隔离目录</button>
+          <button class="btn btn-ghost btn-sm" id="btnTzChina">恢复北京时间</button>
+          <button class="btn btn-ghost btn-sm" id="btnTzSettings">系统时区设置</button>
           <button class="btn btn-danger-ghost btn-sm" id="btnDelete">删除此环境</button>
         </div>
       </div>
@@ -808,19 +808,54 @@ html, body {
     $('lastCheckBadge').textContent = p.lastChecked ? ('上次体检 ' + p.lastChecked) : '尚未体检';
   }
 
-  function renderChecks(items) {
+  function renderChecks(items, exitTz) {
     var grid = $('checksGrid');
     var html = '';
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
       var dotCls = 'dot ' + (it.status === 'pass' ? 'pass' : (it.status === 'fail' ? 'fail' : 'warn'));
+      var extra = '';
+      if ((it.key === 'tz' || it.label === '时区一致性核验') && it.status !== 'pass' && exitTz) {
+        extra = '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">'
+          + '<button class="btn btn-primary btn-sm" type="button" data-sync-tz="' + esc(exitTz) + '">一键同步出口时区</button>'
+          + '<button class="btn btn-ghost btn-sm" type="button" data-open-tz-settings="1">打开系统设置</button>'
+          + '</div>';
+      }
       html += '<div class="check-box">'
         + '<div class="check-top"><span class="check-label"><span class="' + dotCls + '"></span>' + esc(it.label) + '</span></div>'
         + '<div class="check-val">' + esc(it.value) + '</div>'
         + '<div class="check-detail">' + esc(it.detail) + '</div>'
+        + extra
         + '</div>';
     }
     grid.innerHTML = html;
+    var syncBtns = grid.querySelectorAll('[data-sync-tz]');
+    for (var k = 0; k < syncBtns.length; k++) {
+      syncBtns[k].addEventListener('click', function () {
+        var tzName = this.getAttribute('data-sync-tz');
+        var btn = this;
+        btn.disabled = true;
+        btn.textContent = '正在切换...';
+        api('POST', '/api/timezone/sync', { iana: tzName }).then(function (d) {
+          btn.disabled = false;
+          btn.textContent = '一键同步出口时区';
+          showToast(d.ok ? d.message : (d.error || '切换失败'));
+          if (d.ok) $('btnInspect').click();
+        }).catch(function () {
+          btn.disabled = false;
+          btn.textContent = '一键同步出口时区';
+          showToast('切换请求失败');
+        });
+      });
+    }
+    var setBtns = grid.querySelectorAll('[data-open-tz-settings]');
+    for (var m = 0; m < setBtns.length; m++) {
+      setBtns[m].addEventListener('click', function () {
+        api('POST', '/api/timezone/settings', {}).then(function (d) {
+          showToast(d.ok ? d.message : (d.error || '打开失败'));
+        });
+      });
+    }
   }
 
   function openModal(profile) {
@@ -887,7 +922,7 @@ html, body {
       $('btnInspect').disabled = false;
       $('btnInspect').textContent = '6 项一键体检';
       if (!d.ok) { showToast(d.error || '体检失败'); return; }
-      renderChecks(d.result.items || []);
+      renderChecks(d.result.items || [], d.result.timezone || '');
       for (var i = 0; i < state.profiles.length; i++) {
         if (state.profiles[i].id === d.profile.id) state.profiles[i] = d.profile;
       }
@@ -921,6 +956,18 @@ html, body {
   $('btnOpenDir').addEventListener('click', function () {
     var p = getActive();
     api('POST', '/api/open-dir', { id: p ? p.id : '' });
+  });
+
+  $('btnTzChina').addEventListener('click', function () {
+    api('POST', '/api/timezone/sync', { preset: 'china' }).then(function (d) {
+      showToast(d.ok ? d.message : (d.error || '恢复失败'));
+    });
+  });
+
+  $('btnTzSettings').addEventListener('click', function () {
+    api('POST', '/api/timezone/settings', {}).then(function (d) {
+      showToast(d.ok ? d.message : (d.error || '打开失败'));
+    });
   });
 
   // Cold-silver micro-interactions: cursor spotlight + 3D tilt + ambient parallax

@@ -22,6 +22,7 @@ if (Get-Command node -ErrorAction SilentlyContinue) {
 # 2. Compile single-file native ZeroLeak.exe
 $outExe = Join-Path $dist "ZeroLeak.exe"
 $srcCs = Join-Path $root "src\ZeroLeak.cs"
+$icoPath = Join-Path $root "src\zeroleak.ico"
 $cscArgs = @(
     "/nologo",
     "/target:winexe",
@@ -33,9 +34,12 @@ $cscArgs = @(
     "/r:System.dll",
     "/r:System.Drawing.dll",
     "/r:System.Windows.Forms.dll",
-    "/r:System.Web.Extensions.dll",
-    $srcCs
+    "/r:System.Web.Extensions.dll"
 )
+if (Test-Path $icoPath) {
+    $cscArgs += "/win32icon:$icoPath"
+}
+$cscArgs += $srcCs
 & $csc @cscArgs
 if ($LASTEXITCODE -ne 0) { throw "csc.exe build failed with exit code $LASTEXITCODE" }
 
