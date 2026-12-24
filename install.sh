@@ -8,6 +8,7 @@ VERSION="v1.0.1"
 RAW_BASE="https://raw.githubusercontent.com/CatEacc/ZeroLeak/main"
 BASE_DIR="${HOME}/ZeroLeak"
 SANDBOX_DIR="${BASE_DIR}/claude-sandbox"
+DESKTOP_DIR="${BASE_DIR}/claude-desktop"
 CLI_SCRIPT="${BASE_DIR}/zeroleak.sh"
 
 ESC="$(printf '\033')"
@@ -54,29 +55,61 @@ BANNER
     printf "  %sChannel:%s %shttps://t.me/CatCryptoMaster%s\n" "${ESC}[38;2;121;192;255m" "$R" "${ESC}[38;2;88;166;255m" "$R"
     printf "  %s──────────────────────────────────────────────────────────%s\n\n" "${ESC}[38;2;255;94;168m" "$R"
     echo "  [1] 模式 A：轻量 CLI 体检并启动隔离浏览器 / AI 终端"
-    echo "  [2] 模式 B：一键部署/启动 Docker 双容器物理断网锁（免 git clone）"
-    echo "  [3] 运行 Docker 断网锁 5 项一键验收（verify.sh）"
-    echo "  [4] 升级 Docker 隔离浏览器内核（--update）"
-    echo "  [5] 停止 Docker 沙箱（保留登录 Cookie）"
-    echo "  [6] 一键多开第 2 套 Docker 沙箱（独立文件夹与端口）"
+    echo "  [2] 模式 B：Docker 轻量纯浏览器（双容器物理断网锁 · 端口 3000 · 省内存）"
+    echo "  [3] 模式 C：Docker 全能 Linux 桌面（Chrome + 官方 Claude Desktop + Claude Code · 建议 16GB+ 内存）"
+    echo "  [4] 运行 Docker 断网锁 5 项一键验收（verify.sh）"
+    echo "  [5] 升级 Docker 隔离内核 / 重建桌面镜像（--update）"
+    echo "  [6] 停止 Docker 沙箱（保留登录 Cookie）"
+    echo "  [7] 一键多开第 2 套 Docker 沙箱（独立文件夹与端口）"
     echo "  [0] 退出"
     echo ""
 }
 
 sync_docker_files() {
     local target="$1"
+    local mode="${2:-browser}"
     mkdir -p "${target}/proxy-gate" "${target}/chromium-policies"
     echo "  正在拉取最新 Docker 断网锁文件到 ${target} ..."
-    for rel in docker-compose.yml start.sh verify.sh chromium-policies/managed_policies.json proxy-gate/Dockerfile proxy-gate/entrypoint.sh proxy-gate/vless_to_xray.py; do
+    for rel in start.sh verify.sh chromium-policies/managed_policies.json proxy-gate/Dockerfile proxy-gate/entrypoint.sh proxy-gate/vless_to_xray.py; do
         curl -fsSL "${RAW_BASE}/docker/claude-sandbox/${rel}" -o "${target}/${rel}"
     done
+    if [[ "$mode" == "desktop" ]]; then
+        mkdir -p "${target}/desktop" "${target}/workspace"
+        curl -fsSL "${RAW_BASE}/docker/claude-sandbox/docker-compose.desktop.yml" -o "${target}/docker-compose.yml"
+        curl -fsSL "${RAW_BASE}/docker/claude-sandbox/desktop/Dockerfile" -o "${target}/desktop/Dockerfile"
+        curl -fsSL "${RAW_BASE}/docker/claude-sandbox/desktop/init-desktop.sh" -o "${target}/desktop/init-desktop.sh"
+        chmod +x "${target}/desktop/init-desktop.sh"
+    else
+        curl -fsSL "${RAW_BASE}/docker/claude-sandbox/docker-compose.yml" -o "${target}/docker-compose.yml"
+    fi
     chmod +x "${target}/start.sh" "${target}/verify.sh" "${target}/proxy-gate/entrypoint.sh"
     echo "  [完成] 文件已就绪。"
 }
 
+select_deployed_dir() {
+    local has_b=0 has_c=0
+    [[ -f "${SANDBOX_DIR}/docker-compose.yml" ]] && has_b=1
+    [[ -f "${DESKTOP_DIR}/docker-compose.yml" ]] && has_c=1
+    if [[ "$has_b" -eq 1 && "$has_c" -eq 1 ]]; then
+        echo "  检测到同时部署了模式 B 和模式 C：" >&2
+        echo "    1) 模式 B：轻量纯浏览器 (${SANDBOX_DIR})" >&2
+        echo "    2) 模式 C：全能 Linux 桌面 (${DESKTOP_DIR})" >&2
+        read -r -p "  请输入编号 [默认 1]: " sel
+        if [[ "${sel:-1}" == "2" ]]; then
+            echo "$DESKTOP_DIR"
+        else
+            echo "$SANDBOX_DIR"
+        fi
+    elif [[ "$has_c" -eq 1 ]]; then
+        echo "$DESKTOP_DIR"
+    else
+        echo "$SANDBOX_DIR"
+    fi
+}
+
 while true; do
     print_banner
-    read -r -p "  请选择功能 [0-6]: " choice || break
+    read -r -p "  请选择功能 [0-7]: " choice || break
     case "$choice" in
         1)
             mkdir -p "$BASE_DIR"
@@ -92,33 +125,41 @@ while true; do
             read -r -p "  按回车返回菜单..." _
             ;;
         2)
-            sync_docker_files "$SANDBOX_DIR"
+            sync_docker_files "$SANDBOX_DIR" browser
             bash "${SANDBOX_DIR}/start.sh" || true
             read -r -p "  按回车返回菜单..." _
             ;;
         3)
-            [[ -f "${SANDBOX_DIR}/verify.sh" ]] || sync_docker_files "$SANDBOX_DIR"
-            bash "${SANDBOX_DIR}/verify.sh" || true
+            sync_docker_files "$DESKTOP_DIR" desktop
+            bash "${DESKTOP_DIR}/start.sh" || true
             read -r -p "  按回车返回菜单..." _
             ;;
         4)
-            [[ -f "${SANDBOX_DIR}/start.sh" ]] || sync_docker_files "$SANDBOX_DIR"
-            bash "${SANDBOX_DIR}/start.sh" --update || true
+            target_dir="$(select_deployed_dir)"
+            [[ -f "${target_dir}/verify.sh" ]] || sync_docker_files "$target_dir" browser
+            bash "${target_dir}/verify.sh" || true
             read -r -p "  按回车返回菜单..." _
             ;;
         5)
-            if [[ -f "${SANDBOX_DIR}/docker-compose.yml" ]]; then
-                (cd "$SANDBOX_DIR" && docker compose down) || true
-            else
-                echo "  未检测到已部署的 Docker 沙箱目录 (${SANDBOX_DIR})。"
-            fi
+            target_dir="$(select_deployed_dir)"
+            [[ -f "${target_dir}/start.sh" ]] || sync_docker_files "$target_dir" browser
+            bash "${target_dir}/start.sh" --update || true
             read -r -p "  按回车返回菜单..." _
             ;;
         6)
+            target_dir="$(select_deployed_dir)"
+            if [[ -f "${target_dir}/docker-compose.yml" ]]; then
+                (cd "$target_dir" && docker compose down) || true
+            else
+                echo "  未检测到已部署的 Docker 沙箱目录 (${target_dir})。"
+            fi
+            read -r -p "  按回车返回菜单..." _
+            ;;
+        7)
             idx=2
             while [[ -d "${BASE_DIR}/claude-sandbox-${idx}" ]]; do idx=$((idx + 1)); done
             new_dir="${BASE_DIR}/claude-sandbox-${idx}"
-            sync_docker_files "$new_dir"
+            sync_docker_files "$new_dir" browser
             echo "  已创建独立多开目录：${new_dir}（启动时请选不同端口，例如 $((3000 + idx - 1))）"
             bash "${new_dir}/start.sh" || true
             read -r -p "  按回车返回菜单..." _
@@ -127,7 +168,7 @@ while true; do
             break
             ;;
         *)
-            echo "  无效选项，请输入 0-6。"
+            echo "  无效选项，请输入 0-7。"
             sleep 1
             ;;
     esac

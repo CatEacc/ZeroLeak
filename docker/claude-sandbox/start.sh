@@ -65,7 +65,17 @@ if ! docker info >/dev/null 2>&1; then
     exit 1
 fi
 
-IMG_CREATED="$(docker image inspect lscr.io/linuxserver/chromium:latest --format '{{.Created}}' 2>/dev/null || true)"
+IS_DESKTOP=0
+DEFAULT_PORT="3000"
+BASE_IMG="lscr.io/linuxserver/chromium:latest"
+if [[ -f "desktop/Dockerfile" ]]; then
+    IS_DESKTOP=1
+    DEFAULT_PORT="3001"
+    BASE_IMG="lscr.io/linuxserver/webtop:ubuntu-xfce"
+    mkdir -p workspace
+fi
+
+IMG_CREATED="$(docker image inspect "$BASE_IMG" --format '{{.Created}}' 2>/dev/null || true)"
 if [[ -n "$IMG_CREATED" && "$UPDATE_BROWSER" -eq 0 ]] && command -v python3 >/dev/null 2>&1; then
     IMG_AGE="$(IMG_CREATED="$IMG_CREATED" python3 - <<'PY' 2>/dev/null || echo -1
 import os, datetime
@@ -103,8 +113,8 @@ else
     P_PORT="${P_PORT:-10808}"
 fi
 
-read -rp "请输入本地访问网页端口 (回车默认 3000): " UI_PORT
-UI_PORT="${UI_PORT:-3000}"
+read -rp "请输入本地访问网页端口 (回车默认 ${DEFAULT_PORT}): " UI_PORT
+UI_PORT="${UI_PORT:-${DEFAULT_PORT}}"
 read -rp "请输入隔离容器锁定时区 (回车默认 America/Los_Angeles): " SB_TZ
 SB_TZ="${SB_TZ:-America/Los_Angeles}"
 
@@ -118,12 +128,22 @@ SANDBOX_TZ=${SB_TZ}
 EOF
 
 if [[ "$UPDATE_BROWSER" -eq 1 ]]; then
-    echo "[0/2] 正在拉取最新浏览器内核镜像 (claude-box)..."
-    if ! docker compose pull claude-box; then
-        echo "[提示] 镜像拉取失败，继续使用本地镜像启动..."
+    if [[ "$IS_DESKTOP" -eq 1 ]]; then
+        echo "[0/2] 正在拉取最新底座并重建全能桌面镜像 (claude-box)..."
+        if ! docker compose build --pull claude-box; then
+            echo "[提示] 重建失败，继续使用本地镜像启动..."
+        fi
+    else
+        echo "[0/2] 正在拉取最新浏览器内核镜像 (claude-box)..."
+        if ! docker compose pull claude-box; then
+            echo "[提示] 镜像拉取失败，继续使用本地镜像启动..."
+        fi
     fi
 fi
 
+if [[ "$IS_DESKTOP" -eq 1 ]]; then
+    echo "[提示] 模式 C（全能桌面）首次构建约需 5~7 分钟（镜像约 5~6 GB，建议 16 GB+ 内存），后续启动秒开。"
+fi
 echo "[1/2] 正在启动双容器零泄露沙箱..."
 if ! docker compose up -d --build --force-recreate; then
     echo "[ERROR] 启动失败，最近 20 行守门员容器日志："

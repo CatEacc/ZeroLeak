@@ -24,6 +24,7 @@ jobs:
           sh -n docker/claude-sandbox/proxy-gate/entrypoint.sh
           bash -n docker/claude-sandbox/start.sh
           bash -n docker/claude-sandbox/verify.sh
+          bash -n docker/claude-sandbox/desktop/init-desktop.sh
           python3 -m py_compile docker/claude-sandbox/proxy-gate/vless_to_xray.py
       - name: Smoke test zeroleak.sh proxy regex
         run: |

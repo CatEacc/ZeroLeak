@@ -1,0 +1,62 @@
+services:
+  proxy-gate:
+    build:
+      context: ./proxy-gate
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    sysctls:
+      - net.ipv6.conf.all.disable_ipv6=1
+      - net.ipv6.conf.default.disable_ipv6=1
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - VLESS_URI=${VLESS_URI:-}
+      - PROXY_HOST=${PROXY_HOST:-host.docker.internal}
+      - PROXY_PORT=${PROXY_PORT:-10808}
+    ports:
+      - "127.0.0.1:${SANDBOX_UI_PORT:-3001}:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 10809"]
+      interval: 3s
+      timeout: 2s
+      retries: 15
+      start_period: 2s
+
+  claude-box:
+    build:
+      context: ./desktop
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    cap_drop:
+      - NET_RAW
+    network_mode: "service:proxy-gate"
+    depends_on:
+      proxy-gate:
+        condition: service_healthy
+        restart: true
+    shm_size: "2gb"
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=${SANDBOX_TZ:-America/Los_Angeles}
+      - LANG=en_US.UTF-8
+      - LC_ALL=en_US.UTF-8
+      - LANGUAGE=en_US:en
+      - TITLE=Workstation
+      - SELKIES_USE_BROWSER_CURSORS=true
+      - SELKIES_VIDEO_FULLCOLOR=true
+      - SELKIES_FRAMERATE=60,8-120
+      - HTTP_PROXY=http://127.0.0.1:10809
+      - HTTPS_PROXY=http://127.0.0.1:10809
+      - NO_PROXY=localhost,127.0.0.1
+      - NODE_USE_ENV_PROXY=1
+    volumes:
+      - claude_desktop_profile:/config
+      - ./workspace:/config/workspace
+      - ./chromium-policies/managed_policies.json:/etc/opt/chrome/policies/managed/managed_policies.json:ro
+      - ./chromium-policies/managed_policies.json:/etc/chromium/policies/managed/managed_policies.json:ro
+
+volumes:
+  claude_desktop_profile:

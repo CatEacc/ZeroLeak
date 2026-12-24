@@ -9,6 +9,7 @@ $ErrorActionPreference = "Stop"
 $Version = "v1.0.1"
 $RawBase = "https://raw.githubusercontent.com/CatEacc/ZeroLeak/main"
 $SandboxDir = Join-Path $HOME "ZeroLeak\claude-sandbox"
+$DesktopDir = Join-Path $HOME "ZeroLeak\claude-desktop"
 $ExeDesktop = Join-Path $HOME "Desktop\ZeroLeak.exe"
 
 function Show-CatEaccMenuBanner {
@@ -55,24 +56,27 @@ function Show-CatEaccMenuBanner {
     Write-Host $hr
     Write-Host ""
     Write-Host "  [1] 模式 A：下载/更新并启动 ZeroLeak.exe（桌面单文件 · 6项体检 + 独立浏览器）" -ForegroundColor Cyan
-    Write-Host "  [2] 模式 B：一键部署/启动 Docker 双容器物理断网锁（免 git clone）" -ForegroundColor Magenta
-    Write-Host "  [3] 运行 Docker 断网锁 5 项一键验收（verify.bat）" -ForegroundColor Green
-    Write-Host "  [4] 升级 Docker 隔离浏览器内核（拉取最新 Chromium）" -ForegroundColor Yellow
-    Write-Host "  [5] 停止 Docker 沙箱（保留登录 Cookie）" -ForegroundColor Gray
-    Write-Host "  [6] 一键多开第 2 套 Docker 沙箱（独立文件夹与端口）" -ForegroundColor White
-    Write-Host "  [7] 一键同步 / 恢复 Windows 系统时区（美西/美东/台湾/日本/北京时间）" -ForegroundColor DarkCyan
+    Write-Host "  [2] 模式 B：Docker 轻量纯浏览器（双容器物理断网锁 · 端口 3000 · 省内存）" -ForegroundColor Magenta
+    Write-Host "  [3] 模式 C：Docker 全能 Linux 桌面（Chrome + 官方 Claude Desktop + Claude Code · 建议 16GB+ 内存）" -ForegroundColor Blue
+    Write-Host "  [4] 运行 Docker 断网锁 5 项一键验收（verify.bat）" -ForegroundColor Green
+    Write-Host "  [5] 升级 Docker 隔离内核 / 重建桌面镜像" -ForegroundColor Yellow
+    Write-Host "  [6] 停止 Docker 沙箱（保留登录 Cookie）" -ForegroundColor Gray
+    Write-Host "  [7] 一键多开第 2 套 Docker 沙箱（独立文件夹与端口）" -ForegroundColor White
+    Write-Host "  [8] 一键同步 / 恢复 Windows 系统时区（美西/美东/台湾/日本/北京时间）" -ForegroundColor DarkCyan
     Write-Host "  [0] 退出" -ForegroundColor DarkGray
     Write-Host ""
 }
 
 function Sync-DockerSandboxFiles {
-    param([string]$TargetDir)
+    param(
+        [string]$TargetDir,
+        [switch]$DesktopMode
+    )
     $gateDir = Join-Path $TargetDir "proxy-gate"
     $polDir  = Join-Path $TargetDir "chromium-policies"
     New-Item -ItemType Directory -Force -Path $gateDir | Out-Null
     New-Item -ItemType Directory -Force -Path $polDir | Out-Null
     $files = @(
-        "docker-compose.yml",
         "start.bat",
         "verify.bat",
         "stop.bat",
@@ -81,7 +85,17 @@ function Sync-DockerSandboxFiles {
         "proxy-gate/entrypoint.sh",
         "proxy-gate/vless_to_xray.py"
     )
-    Write-Host "  正在拉取最新 Docker 断网锁文件到 $TargetDir ..." -ForegroundColor Cyan
+    if ($DesktopMode) {
+        $deskDir = Join-Path $TargetDir "desktop"
+        $wsDir   = Join-Path $TargetDir "workspace"
+        New-Item -ItemType Directory -Force -Path $deskDir | Out-Null
+        New-Item -ItemType Directory -Force -Path $wsDir | Out-Null
+        $files += @("desktop/Dockerfile", "desktop/init-desktop.sh")
+    } else {
+        $files += "docker-compose.yml"
+    }
+    $label = if ($DesktopMode) { "模式 C（全能 Linux 桌面）" } else { "模式 B（轻量纯浏览器）" }
+    Write-Host "  正在拉取最新 ${label} 文件到 $TargetDir ..." -ForegroundColor Cyan
     $ts = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
     foreach ($rel in $files) {
         $url = "$RawBase/docker/claude-sandbox/${rel}?t=$ts"
@@ -95,7 +109,26 @@ function Sync-DockerSandboxFiles {
             Invoke-WebRequest -Uri $url -OutFile $dst -UseBasicParsing
         }
     }
+    if ($DesktopMode) {
+        $composeUrl = "$RawBase/docker/claude-sandbox/docker-compose.desktop.yml?t=$ts"
+        Invoke-WebRequest -Uri $composeUrl -OutFile (Join-Path $TargetDir "docker-compose.yml") -UseBasicParsing
+    }
     Write-Host "  [完成] 文件已就绪。" -ForegroundColor Green
+}
+
+function Select-DeployedDockerDir {
+    $hasB = Test-Path (Join-Path $SandboxDir "docker-compose.yml")
+    $hasC = Test-Path (Join-Path $DesktopDir "docker-compose.yml")
+    if ($hasB -and $hasC) {
+        Write-Host "  检测到同时部署了模式 B 和模式 C，请选择目标：" -ForegroundColor Cyan
+        Write-Host "    1) 模式 B：轻量纯浏览器 ($SandboxDir)"
+        Write-Host "    2) 模式 C：全能 Linux 桌面 ($DesktopDir)"
+        $sel = (Read-Host "  请输入编号 [默认 1]").Trim()
+        if ($sel -eq "2") { return $DesktopDir }
+        return $SandboxDir
+    }
+    if ($hasC) { return $DesktopDir }
+    return $SandboxDir
 }
 
 function Invoke-BatScript {
@@ -162,7 +195,7 @@ function Invoke-TimeZoneMenu {
 
 while ($true) {
     Show-CatEaccMenuBanner
-    $choice = (Read-Host "  请选择功能 [0-7]").Trim()
+    $choice = (Read-Host "  请选择功能 [0-8]").Trim()
     switch ($choice) {
         "1" {
             Write-Host ""
@@ -185,33 +218,48 @@ while ($true) {
         }
         "3" {
             Write-Host ""
-            if (-not (Test-Path (Join-Path $SandboxDir "verify.bat"))) {
-                Sync-DockerSandboxFiles -TargetDir $SandboxDir
-            }
-            Invoke-BatScript -BatPath (Join-Path $SandboxDir "verify.bat")
+            Sync-DockerSandboxFiles -TargetDir $DesktopDir -DesktopMode
+            Invoke-BatScript -BatPath (Join-Path $DesktopDir "start.bat")
         }
         "4" {
             Write-Host ""
-            if (-not (Test-Path (Join-Path $SandboxDir "docker-compose.yml"))) {
+            $targetDir = Select-DeployedDockerDir
+            if (-not (Test-Path (Join-Path $targetDir "verify.bat"))) {
                 Sync-DockerSandboxFiles -TargetDir $SandboxDir
+                $targetDir = $SandboxDir
             }
-            Push-Location $SandboxDir
-            Write-Host "  正在拉取最新 Chromium 浏览器内核..." -ForegroundColor Cyan
-            docker compose pull claude-box
+            Invoke-BatScript -BatPath (Join-Path $targetDir "verify.bat")
+        }
+        "5" {
+            Write-Host ""
+            $targetDir = Select-DeployedDockerDir
+            if (-not (Test-Path (Join-Path $targetDir "docker-compose.yml"))) {
+                Sync-DockerSandboxFiles -TargetDir $SandboxDir
+                $targetDir = $SandboxDir
+            }
+            Push-Location $targetDir
+            if (Test-Path (Join-Path $targetDir "desktop\Dockerfile")) {
+                Write-Host "  正在拉取最新底座并重建全能桌面镜像..." -ForegroundColor Cyan
+                docker compose build --pull claude-box
+            } else {
+                Write-Host "  正在拉取最新 Chromium 浏览器内核..." -ForegroundColor Cyan
+                docker compose pull claude-box
+            }
             docker compose up -d --force-recreate
             Pop-Location
             Read-Host "  按回车返回菜单"
         }
-        "5" {
+        "6" {
             Write-Host ""
-            if (Test-Path (Join-Path $SandboxDir "stop.bat")) {
-                Invoke-BatScript -BatPath (Join-Path $SandboxDir "stop.bat")
+            $targetDir = Select-DeployedDockerDir
+            if (Test-Path (Join-Path $targetDir "stop.bat")) {
+                Invoke-BatScript -BatPath (Join-Path $targetDir "stop.bat")
             } else {
-                Write-Host "  未检测到已部署的 Docker 沙箱目录 ($SandboxDir)。" -ForegroundColor Yellow
+                Write-Host "  未检测到已部署的 Docker 沙箱目录 ($targetDir)。" -ForegroundColor Yellow
                 Read-Host "  按回车返回菜单"
             }
         }
-        "6" {
+        "7" {
             Write-Host ""
             $idx = 2
             while (Test-Path (Join-Path $HOME "ZeroLeak\claude-sandbox-$idx")) { $idx++ }
@@ -220,7 +268,7 @@ while ($true) {
             Write-Host "  已创建独立多开目录：$newDir（启动时请选不同端口，例如 $(3000 + $idx - 1)）" -ForegroundColor Green
             Invoke-BatScript -BatPath (Join-Path $newDir "start.bat")
         }
-        "7" {
+        "8" {
             Invoke-TimeZoneMenu
             Read-Host "  按回车返回菜单"
         }
@@ -228,7 +276,7 @@ while ($true) {
             break
         }
         default {
-            Write-Host "  无效选项，请输入 0-7。" -ForegroundColor Yellow
+            Write-Host "  无效选项，请输入 0-8。" -ForegroundColor Yellow
             Start-Sleep -Seconds 1
         }
     }

@@ -129,6 +129,22 @@ docker compose exec -T proxy-gate curl -s --noproxy '*' --max-time 3 https://1.1
 
 ---
 
+## 进阶：模式 C 全能隔离 Linux 桌面（Chrome + 官方 Claude Desktop + Claude Code）
+
+如果除了网页版 Claude，你还想在同一套 `iptables` 物理断网锁里直接跑 **Anthropic 官方 Linux 版 Claude Desktop** 和 **Claude Code CLI**，直接运行一键总控菜单选择 **`[3] 模式 C`**（会独立部署到 `ZeroLeak/claude-desktop`，默认端口 `3001`，与模式 B 互不冲突）：
+
+- **硬件与构建说明**：镜像约 5~6 GB，首次构建需拉取 Ubuntu XFCE 底座、官方 Google Chrome、官方 Claude Desktop APT 包及 Node.js 22 / Claude Code，大约耗时 **5~7 分钟**（后续启动秒开），**建议 16 GB 内存以上的电脑使用**。
+- **桌面自带 4 个快捷图标**：
+  1. `Chrome (Leak Check)`：强制经守门员代理打开 `cateacc.github.io/check.html`，挂载只读企业策略锁死 `en-US` 与 WebRTC。
+  2. `Claude Desktop`：官方 Linux 版桌面客户端，强制走 `127.0.0.1:10809` 物理断网锁。
+  3. `Claude Code Terminal`：在独立挂载目录 `/config/workspace`（对应宿主机 `claude-desktop/workspace`）打开终端，已自动注入 `HTTP_PROXY`/`HTTPS_PROXY` 与 `NODE_USE_ENV_PROXY=1`，敲 `claude` 即可使用。
+  4. `Update Claude`：通过代理一键升级官方 Claude Desktop 与 Claude Code CLI。
+- **关于中文显示与英文界面的风险提示**：
+  - 容器已预装 `fonts-noto-cjk` 中文字体，**中文聊天、粘贴、看中文文档完全正常无方块**，但操作系统与浏览器底层严格锁死 `en_US.UTF-8`（避免美国 IP + `zh-CN` 语言头触发风控）。
+  - 如确需看中文界面，仅建议在网页版 Chrome 中按需使用翻译扩展，但**需知晓风险**：安装扩展会增加浏览器指纹独特性与 DOM 变动特征，**登录、验证、付款页面严禁启用**；同时切勿修改系统/浏览器语言为 `zh-CN`，也切勿解包篡改 Claude Desktop 的 `app.asar`。
+
+---
+
 ## 进阶：一台电脑多开两个 Claude 账号不串号
 
 1. 把整个 `claude-sandbox` 文件夹复制一份（比如叫 `claude-sandbox-2`）。Docker Compose 会用文件夹名当项目名，两套容器和登录缓存卷自动分开，`docker-compose.yml` 一个字都不用改。
