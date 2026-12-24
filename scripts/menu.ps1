@@ -53,23 +53,25 @@ function Show-CatEaccMenuBanner {
     Write-Host "  $e[38;2;121;192;255mGitHub:  $rs$e[38;2;88;166;255mhttps://github.com/CatEacc/ZeroLeak$rs"
     Write-Host "  $e[38;2;121;192;255mChannel: $rs$e[38;2;88;166;255mhttps://t.me/CatCryptoMaster$rs"
     Write-Host $hr
-    $cMode = "$e[1;38;2;57;208;216m"
-    $cTool = "$e[1;38;2;121;192;255m"
-    $cMain = "$e[38;2;230;237;243m"
-    $cDim  = "$e[38;2;139;148;158m"
-    $cExit = "$e[38;2;110;118;129m"
+    $cGreen  = "$e[38;5;46m"
+    $cWhite  = "$e[1;97m"
+    $cCyan   = "$e[38;5;51m"
+    $cYellow = "$e[38;5;220m"
+    $cPink   = "$e[38;5;205m"
+    $cOrange = "$e[38;5;208m"
+    $cSky    = "$e[38;5;117m"
+    $cDim    = "$e[38;5;245m"
     Write-Host ""
-    Write-Host "  ${cMode}[1]$rs ${cMain}模式 A：下载/更新并启动 ZeroLeak.exe$rs ${cDim}（桌面单文件 · 6项体检 + 独立浏览器）$rs"
-    Write-Host "  ${cMode}[2]$rs ${cMain}模式 B：Docker 轻量纯浏览器$rs ${cDim}（双容器物理断网锁 · 端口 3000 · 省内存）$rs"
-    Write-Host "  ${cMode}[3]$rs ${cMain}模式 C：Docker 全能 Linux 桌面$rs ${cDim}（Chrome + 官方 Claude Desktop + Claude Code · 建议 16GB+ 内存）$rs"
-    Write-Host ""
-    Write-Host "  ${cTool}[4]$rs ${cMain}运行 Docker 断网锁 5 项一键验收$rs ${cDim}（verify.bat）$rs"
-    Write-Host "  ${cTool}[5]$rs ${cMain}升级 Docker 隔离内核 / 重建桌面镜像$rs"
-    Write-Host "  ${cTool}[6]$rs ${cMain}停止 Docker 沙箱$rs ${cDim}（保留登录 Cookie）$rs"
-    Write-Host "  ${cTool}[7]$rs ${cMain}一键多开第 2 套 Docker 沙箱$rs ${cDim}（独立文件夹与端口）$rs"
-    Write-Host "  ${cTool}[8]$rs ${cMain}一键同步 / 恢复 Windows 系统时区$rs ${cDim}（美西/美东/台湾/日本/北京时间）$rs"
-    Write-Host ""
-    Write-Host "  ${cExit}[0] 退出$rs"
+    Write-Host "  ${cWhite}请选择部署 / 运维方案：$rs"
+    Write-Host "  ${cGreen}[1]$rs ${cWhite}模式 A：ZeroLeak.exe 轻量单文件$rs ${cCyan}★ 推荐 · 108KB 免 Docker · 6项体检 + 独立浏览器$rs"
+    Write-Host "  ${cGreen}[2]$rs ${cWhite}模式 B：Docker 轻量纯浏览器$rs ${cYellow}· 双容器物理断网锁 · 端口 3000 · 省内存$rs"
+    Write-Host "  ${cGreen}[3]$rs ${cWhite}模式 C：Docker 全能 Linux 桌面$rs ${cPink}· Chrome + 官方 Claude Desktop + Claude Code · 建议 16GB+ 内存$rs"
+    Write-Host "  ${cGreen}[4]$rs ${cWhite}运行 Docker 断网锁 5 项一键验收$rs ${cCyan}· verify.bat 只读验真$rs"
+    Write-Host "  ${cGreen}[5]$rs ${cWhite}升级 Docker 隔离内核 / 重建桌面镜像$rs ${cOrange}· 拉取最新底座与浏览器$rs"
+    Write-Host "  ${cGreen}[6]$rs ${cWhite}停止 Docker 沙箱$rs ${cDim}· 释放内存并保留登录 Cookie$rs"
+    Write-Host "  ${cGreen}[7]$rs ${cWhite}一键多开第 2 套 Docker 沙箱$rs ${cSky}· 独立文件夹与端口不串号$rs"
+    Write-Host "  ${cGreen}[8]$rs ${cWhite}一键同步 / 恢复 Windows 系统时区$rs ${cSky}· 美西/美东/台湾/日本/北京时间$rs"
+    Write-Host "  ${cDim}[0] 退出$rs"
     Write-Host ""
 }
 
@@ -78,14 +80,18 @@ function Sync-DockerSandboxFiles {
         [string]$TargetDir,
         [switch]$DesktopMode
     )
-    $gateDir = Join-Path $TargetDir "proxy-gate"
-    $polDir  = Join-Path $TargetDir "chromium-policies"
+    $gateDir   = Join-Path $TargetDir "proxy-gate"
+    $polDir    = Join-Path $TargetDir "chromium-policies"
+    $assetsDir = Join-Path $TargetDir "assets"
     New-Item -ItemType Directory -Force -Path $gateDir | Out-Null
     New-Item -ItemType Directory -Force -Path $polDir | Out-Null
+    New-Item -ItemType Directory -Force -Path $assetsDir | Out-Null
     $files = @(
         "start.bat",
         "verify.bat",
         "stop.bat",
+        "assets/favicon.ico",
+        "assets/icon.png",
         "chromium-policies/managed_policies.json",
         "proxy-gate/Dockerfile",
         "proxy-gate/entrypoint.sh",
