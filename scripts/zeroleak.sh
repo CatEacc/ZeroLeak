@@ -76,7 +76,7 @@ BANNER
 
 echo ""
 print_cateacc_logo
-printf "  %s猫e/acc (CatEacc)%s · ZeroLeak CLI 6-Point AI Sandbox %sv1.0.1%s\n" "${B}${ESC}[38;2;57;208;216m" "$R" "${B}${ESC}[38;2;245;197;66m" "$R"
+printf "  %s猫e/acc (CatEacc)%s · ZeroLeak CLI 6-Point AI Sandbox %sv1.1.0%s\n" "${B}${ESC}[38;2;57;208;216m" "$R" "${B}${ESC}[38;2;245;197;66m" "$R"
 printf "  %s──────────────────────────────────────────────────────────%s\n" "${ESC}[38;2;255;94;168m" "$R"
 printf "  %sProfile:%s %s  |  %sProxy:%s %s\n" "${ESC}[38;2;121;192;255m" "$R" "$NAME" "${ESC}[38;2;121;192;255m" "$R" "$PROXY"
 printf "  %s──────────────────────────────────────────────────────────%s\n" "${ESC}[38;2;255;94;168m" "$R"

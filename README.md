@@ -101,7 +101,14 @@ bash <(curl -fsSL https://raw.githubusercontent.com/CatEacc/ZeroLeak/main/instal
 - **为什么系统语言和浏览器必须锁 `en_US.UTF-8`**：Anthropic 与 Cloudflare 会校验 `Accept-Language`、`navigator.language` 和时区一致性；美国出口 IP 配简体中文系统语言属于高危风控特征，所以容器底层必须锁死英文。
 - **如果实在想看中文界面，有哪些取巧方案和对应风险？**
   1. **网页版 Chrome 临时翻译插件（低~中风险，勉强可用）**：在网页端 Chrome 里按需使用翻译扩展将英文按钮翻成中文，但**务必注意风险**：任何第三方浏览器扩展都会增加浏览器指纹唯一性，并可能产生额外 DOM 改写或外部请求；**严禁在登录、验证、绑卡付款页面启用翻译插件**，用完建议关闭。
-  2. **绝对不要修改浏览器/系统 `zh-CN` 语言**，也**不要强行解包汉化 Claude Desktop 的 `app.asar`**（会破坏官方签名与自动更新，且可能触发 Electron 客户端完整性异常）。
+  2. **绝对不要修改浏览器/系统 `zh-CN` 语言**，也**不要强行解包汉化 Claude Desktop 的 `app.asar` 或开启 CDP 注入补丁**（会破坏签名或触发反自动化风控）。
+</details>
+
+<details>
+<summary>6. 重启电脑或沙箱后需要重新登录吗？终端窗口怎么顺手缩放？</summary>
+
+- **无需重新登录**：所有登录态（Chrome Cookie、Claude、ChatGPT、官方 Claude Desktop、Claude Code）均存在 Docker 持久化数据卷中，日常停止沙箱或重启电脑都会完整保留（切勿执行带 `-v` 的删卷命令）。
+- **XFCE 桌面缩放技巧**：按住 **`Alt` + 鼠标右键** 在终端或任意窗口内拖动即可顺滑调整窗口大小；双击标题栏或点右上角 `+` 最大化；终端内 `Ctrl + Shift + =` / `Ctrl + -` 缩放字号。
 </details>
 
 # 文档与在线工具
