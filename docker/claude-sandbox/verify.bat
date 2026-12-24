@@ -51,7 +51,7 @@ function Show-CatEaccBanner {
     }
     $hr = "  $e[38;2;255;94;168m──────────────────────────────────────────────────────────$rs"
     Write-Host ""
-    Write-Host "  $e[1;38;2;57;208;216m猫e/acc (CatEacc)$rs $e[38;2;220;228;238m· ZeroLeak Docker 双容器物理断网锁一键验收$rs $e[1;38;2;245;197;66mv1.0.1$rs"
+    Write-Host "  $e[1;38;2;57;208;216m猫e/acc (CatEacc)$rs $e[38;2;220;228;238m- ZeroLeak Docker 双容器物理断网锁一键验收$rs $e[1;38;2;245;197;66mv1.0.1$rs"
     Write-Host $hr
     Write-Host "  $e[38;2;121;192;255mGitHub:  $rs$e[38;2;88;166;255mhttps://github.com/CatEacc/ZeroLeak$rs"
     Write-Host "  $e[38;2;121;192;255mChannel: $rs$e[38;2;88;166;255mhttps://t.me/CatCryptoMaster$rs"
