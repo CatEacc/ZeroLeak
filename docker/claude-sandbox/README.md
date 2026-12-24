@@ -2,9 +2,34 @@
 
 这套方案用来解决一个最让人头疼的封号场景：平时挂着代理测什么都是绿的，但只要电脑休眠唤醒、代理软件闪退或切节点抽风 1 秒钟，后台进程就会顺着家里宽带裸奔出去，直接把中国 IP 和 DNS 漏给 Claude。
 
-这里把环境拆成两个轻量容器：
-- **守门员容器（`proxy-gate`）**：内置最新版官方 `Xray-core`，启动时直接用 `iptables` 把所有外网出站封死（`OUTPUT DROP`），只留一条缝给你的海外节点 IP 和端口。
-- **浏览器密室（`claude-box`）**：压根没有自己的网卡，强行寄生在守门员后面（`network_mode: "service:proxy-gate"`），里面关掉 IPv6、锁死洛杉矶时区和纯英文系统。你在自己电脑浏览器打开 `http://127.0.0.1:3000` 就能直接操作和打字。
+这里把环境拆成两个容器：
+- **守门员容器（`proxy-gate`）**：内置官方 `Xray-core`，启动时直接用 `iptables` 把所有外网出站封死（`OUTPUT DROP` + 全端口封死 Docker 内置 DNS `127.0.0.11`），只留一条缝给你的海外节点 IP 和端口。
+- **隔离工作区（`claude-box`）**：压根没有自己的网卡，强行寄生在守门员后面（`network_mode: "service:proxy-gate"`），关掉 IPv6、锁死美国时区和纯英文系统。提供两档可选：
+  - **模式 B（轻量纯浏览器 · 端口 `3000`）**：只有精简 Chromium，镜像约 1 GB，省内存，专供网页版 Claude / ChatGPT。
+  - **模式 C（全能 Linux 桌面 · 端口 `3001`）**：完整 Ubuntu XFCE 桌面，内置官方 Google Chrome、官方 Linux 版 Claude Desktop、Node.js 22 + Claude Code 终端与独立 `workspace` 目录，镜像约 5~6 GB，**建议 16 GB 内存以上电脑使用**。
+
+---
+
+## 极速上手：一行命令全自动部署（推荐小白直接用）
+
+**Windows（打开 PowerShell 粘贴回车即可，免装 Git、自动装 Docker 到 D 盘、自动开 WSL2 并弹出独立无地址栏窗口）：**
+
+```powershell
+irm https://raw.githubusercontent.com/CatEacc/ZeroLeak/main/install.ps1 | iex
+```
+
+**macOS / Linux（打开终端粘贴回车）：**
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/CatEacc/ZeroLeak/main/install.sh)
+```
+
+弹出菜单后：
+- 选 **`[2]`** 部署/启动 **模式 B（轻量纯浏览器）**；
+- 选 **`[3]`** 部署/启动 **模式 C（全能 Linux 桌面）**；
+- 选 **`[4]`** 一键跑 5 项物理断网锁验收（`verify.bat` / `verify.sh`）。
+
+> 下面第 1~3 步为手动安装 Docker 与开启 WSL2 的详细参考；如果你用上面的一键命令，脚本会自动检测并替你装好，可直接跳到第 4 步或直接看模式 C 实拍。
 
 ![Claude 双容器零泄露沙箱真机实拍](claude_sandbox_preview.png)
 
@@ -146,6 +171,20 @@ docker compose exec -T proxy-gate curl -s --noproxy '*' --max-time 3 https://1.1
   - **窗口自由拖大小**：在 XFCE 桌面里直接按住 **`Alt` + 鼠标右键** 在终端或任意窗口内拖动即可顺滑调整大小（比抠细边框方便）；点窗口右上角 **`+`** 或双击标题栏可最大化。
   - **终端字体缩放**：在终端内按 `Ctrl + Shift + =` 放大、`Ctrl + -` 缩小（或菜单栏 `View -> Zoom In / Zoom Out`）。
   - **重启免重登**：Chrome、Claude、ChatGPT、官方 Claude Desktop 和 Claude Code 的登录状态全保存在独立 Docker 持久化数据卷中，日常停止沙箱、重启电脑或重建容器均无需重新登录（只要不手动执行带 `-v` 的删卷命令）。
+
+### 模式 C 真机实拍
+
+1. 启动后自动弹出独立无地址栏桌面窗口，左侧自带 4 个快捷图标与独立 `workspace` 目录，右上角时间已隔离锁死美国时区：
+
+![模式 C 独立 Linux 桌面实拍](images/mode_c_desktop.jpg)
+
+2. 桌面内同时运行官方 Chrome、官方 Linux 版 Claude Desktop（`Claude for Linux`）与配好代理的 Claude Code 隔离终端：
+
+![模式 C 三大核心程序同屏实拍](images/mode_c_apps.jpg)
+
+3. 在隔离桌面 Chrome 内打开 `https://cateacc.github.io/check.html` 实测 **100 / 100 零泄露**（中文渲染清晰无方块，底层语言锁死 `en-US`）：
+
+![模式 C 100 分防漏自检实拍](images/mode_c_check100.jpg)
 
 ---
 
