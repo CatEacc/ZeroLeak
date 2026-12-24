@@ -68,12 +68,15 @@ function Show-CatEaccMenuBanner {
 function Sync-DockerSandboxFiles {
     param([string]$TargetDir)
     $gateDir = Join-Path $TargetDir "proxy-gate"
+    $polDir  = Join-Path $TargetDir "chromium-policies"
     New-Item -ItemType Directory -Force -Path $gateDir | Out-Null
+    New-Item -ItemType Directory -Force -Path $polDir | Out-Null
     $files = @(
         "docker-compose.yml",
         "start.bat",
         "verify.bat",
         "stop.bat",
+        "chromium-policies/managed_policies.json",
         "proxy-gate/Dockerfile",
         "proxy-gate/entrypoint.sh",
         "proxy-gate/vless_to_xray.py"
