@@ -8,6 +8,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     gnupg \
     gvfs \
+    fonts-liberation \
+    fonts-dejavu-core \
+    fonts-ubuntu \
+    fonts-freefont-ttf \
     fonts-noto-cjk \
     xfce4-terminal \
     && rm -rf /var/lib/apt/lists/*
