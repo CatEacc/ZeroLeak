@@ -52,6 +52,14 @@ bash <(curl -fsSL https://raw.githubusercontent.com/CatEacc/ZeroLeak/main/instal
 
 ![Docker 双容器物理断网锁实拍：本机打开 127.0.0.1:3000 进入纯净英文隔离环境](docker/claude-sandbox/claude_sandbox_preview.png)
 
+### 模式 C 实拍：独立全能 Linux 桌面（官方 Chrome + 官方 Claude Desktop + Claude Code）
+
+选择一键总控菜单 **`[3] 模式 C`** 后，启动完成会自动弹出独立无地址栏的 `CatEacc ZeroLeak` 桌面窗口，内置官方 Chrome、官方 Linux 版 Claude Desktop 和配好代理环境变量的 Claude Code 终端，全部共用同一套 `iptables OUTPUT DROP` 物理断网锁：
+
+![模式 C 实拍：官方 Chrome + 官方 Claude for Linux 桌面端 + Claude Code 隔离终端](docker/claude-sandbox/images/mode_c_apps.jpg)
+
+![模式 C 防漏自检实拍：cateacc.github.io/check.html 100/100 满分零泄露](docker/claude-sandbox/images/mode_c_check100.jpg)
+
 # 核心特点
 
 - **物理级 Kill Switch**：Docker 守门员容器执行 `iptables OUTPUT DROP` 并封死内置 DNS `127.0.0.11`，哪怕代理崩溃重启那 1~2 秒也绝对 0 字节回退直连。
