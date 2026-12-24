@@ -82,9 +82,40 @@ function Sync-DockerSandboxFiles {
     foreach ($rel in $files) {
         $url = "$RawBase/docker/claude-sandbox/$rel"
         $dst = Join-Path $TargetDir ($rel -replace '/', '\')
-        Invoke-WebRequest -Uri $url -OutFile $dst -UseBasicParsing
+        if ($rel -like "*.bat") {
+            $resp = Invoke-WebRequest -Uri $url -UseBasicParsing
+            $txt = [System.Text.Encoding]::UTF8.GetString($resp.RawContentStream.ToArray())
+            $txt = ($txt -replace "`r`n", "`n") -replace "`n", "`r`n"
+            [System.IO.File]::WriteAllText($dst, $txt, (New-Object System.Text.UTF8Encoding($false)))
+        } else {
+            Invoke-WebRequest -Uri $url -OutFile $dst -UseBasicParsing
+        }
     }
     Write-Host "  [完成] 文件已就绪。" -ForegroundColor Green
+}
+
+function Invoke-BatScript {
+    param([string]$BatPath)
+    if (-not (Test-Path $BatPath)) {
+        Write-Host "  [错误] 找不到脚本：$BatPath" -ForegroundColor Red
+        Read-Host "  按回车返回菜单"
+        return
+    }
+    $prevBat = $env:BAT_FILE
+    $env:BAT_FILE = $BatPath
+    try {
+        $psExe = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
+        if (-not (Test-Path $psExe)) { $psExe = "powershell.exe" }
+        $cmd = '$c=[System.IO.File]::ReadAllText($env:BAT_FILE,[System.Text.Encoding]::UTF8); $i=$c.LastIndexOf(''#__PS_START__''); Invoke-Expression $c.Substring($i)'
+        & $psExe -NoProfile -ExecutionPolicy Bypass -Command $cmd
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host ""
+            Write-Host "  [提示] 脚本已退出 (exit $LASTEXITCODE)" -ForegroundColor Yellow
+            Read-Host "  按回车返回菜单"
+        }
+    } finally {
+        $env:BAT_FILE = $prevBat
+    }
 }
 
 function Invoke-TimeZoneMenu {
@@ -140,14 +171,14 @@ while ($true) {
         "2" {
             Write-Host ""
             Sync-DockerSandboxFiles -TargetDir $SandboxDir
-            & cmd.exe /c "`"$SandboxDir\start.bat`""
+            Invoke-BatScript -BatPath (Join-Path $SandboxDir "start.bat")
         }
         "3" {
             Write-Host ""
             if (-not (Test-Path (Join-Path $SandboxDir "verify.bat"))) {
                 Sync-DockerSandboxFiles -TargetDir $SandboxDir
             }
-            & cmd.exe /c "`"$SandboxDir\verify.bat`""
+            Invoke-BatScript -BatPath (Join-Path $SandboxDir "verify.bat")
         }
         "4" {
             Write-Host ""
@@ -164,7 +195,7 @@ while ($true) {
         "5" {
             Write-Host ""
             if (Test-Path (Join-Path $SandboxDir "stop.bat")) {
-                & cmd.exe /c "`"$SandboxDir\stop.bat`""
+                Invoke-BatScript -BatPath (Join-Path $SandboxDir "stop.bat")
             } else {
                 Write-Host "  未检测到已部署的 Docker 沙箱目录 ($SandboxDir)。" -ForegroundColor Yellow
                 Read-Host "  按回车返回菜单"
@@ -177,7 +208,7 @@ while ($true) {
             $newDir = Join-Path $HOME "ZeroLeak\claude-sandbox-$idx"
             Sync-DockerSandboxFiles -TargetDir $newDir
             Write-Host "  已创建独立多开目录：$newDir（启动时请选不同端口，例如 $(3000 + $idx - 1)）" -ForegroundColor Green
-            & cmd.exe /c "`"$newDir\start.bat`""
+            Invoke-BatScript -BatPath (Join-Path $newDir "start.bat")
         }
         "7" {
             Invoke-TimeZoneMenu
