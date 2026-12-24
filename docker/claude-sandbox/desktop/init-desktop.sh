@@ -108,5 +108,8 @@ Icon=system-software-update
 Terminal=false
 EOF
 
-chmod +x /config/Desktop/*.desktop
-chown -R abc:abc /config/Desktop /config/workspace
+chmod 755 /config/Desktop/*.desktop
+chown abc:abc /config/Desktop /config/workspace
+# Owned by root:root (0755, non-writable by abc) so XFCE 4.18+ treats launchers
+# as system-trusted without calling gvfs-metadata (which times out in webtop).
+chown root:root /config/Desktop/*.desktop
