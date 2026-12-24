@@ -2,7 +2,6 @@
 # Usage: irm https://raw.githubusercontent.com/CatEacc/ZeroLeak/main/install.ps1 | iex
 
 $ErrorActionPreference = "Stop"
-[Console]::InputEncoding  = [System.Text.Encoding]::UTF8
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 

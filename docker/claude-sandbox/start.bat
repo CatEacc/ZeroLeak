@@ -4,7 +4,6 @@ set "BAT_FILE=%~f0"
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$c=[System.IO.File]::ReadAllText($env:BAT_FILE,[System.Text.Encoding]::UTF8); $i=$c.LastIndexOf('#__PS_START__'); Invoke-Expression $c.Substring($i)"
 exit /b %errorlevel%
 #__PS_START__
-[Console]::InputEncoding  = [System.Text.Encoding]::UTF8
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $Host.UI.RawUI.WindowTitle = "Claude 双容器零泄露隔离沙箱 - 一键启动 (CatEacc)"
 
@@ -159,7 +158,7 @@ if (-not (Get-Service -Name "vmcompute" -ErrorAction SilentlyContinue)) {
 }
 
 Write-Host "正在检测 Docker 引擎状态..." -ForegroundColor DarkGray
-docker info *> $null
+$null = (docker info 2>&1)
 if ($LASTEXITCODE -ne 0) {
     $ddExe = Find-DockerDesktopExe
     if ($ddExe) {
@@ -168,7 +167,7 @@ if ($LASTEXITCODE -ne 0) {
         $ready = $false
         for ($sec = 3; $sec -le 90; $sec += 3) {
             Start-Sleep -Seconds 3
-            docker info *> $null
+            $null = (docker info 2>&1)
             if ($LASTEXITCODE -eq 0) {
                 $ready = $true
                 break
