@@ -190,11 +190,17 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 $envPath = Join-Path $workDir ".env"
+$isDesktop = Test-Path (Join-Path $workDir "desktop\Dockerfile")
+$defaultPort = if ($isDesktop) { "3001" } else { "3000" }
+if ($isDesktop) {
+    New-Item -ItemType Directory -Force -Path (Join-Path $workDir "workspace") | Out-Null
+}
 $reuseEnv = $false
 $updateBrowser = $false
-$uiPort = "3000"
+$uiPort = $defaultPort
 
-$imgCreatedRaw = (docker image inspect lscr.io/linuxserver/chromium:latest --format "{{.Created}}" 2>$null)
+$baseImg = if ($isDesktop) { "lscr.io/linuxserver/webtop:ubuntu-xfce" } else { "lscr.io/linuxserver/chromium:latest" }
+$imgCreatedRaw = (docker image inspect $baseImg --format "{{.Created}}" 2>$null)
 $imgAgeDays = -1
 if ($imgCreatedRaw) {
     try {
@@ -249,8 +255,8 @@ if (-not $reuseEnv) {
         if (-not [string]::IsNullOrWhiteSpace($pInput)) { $pPort = $pInput }
     }
 
-    $portInput = (Read-Host "请输入本地访问网页端口 (直接回车默认 3000)").Trim()
-    $uiPort = if ([string]::IsNullOrWhiteSpace($portInput)) { "3000" } else { $portInput }
+    $portInput = (Read-Host "请输入本地访问网页端口 (直接回车默认 $defaultPort)").Trim()
+    $uiPort = if ([string]::IsNullOrWhiteSpace($portInput)) { $defaultPort } else { $portInput }
 
     $tzInput = (Read-Host "请输入隔离容器锁定时区 (直接回车默认 America/Los_Angeles)").Trim()
     $sbTz = if ([string]::IsNullOrWhiteSpace($tzInput)) { "America/Los_Angeles" } else { $tzInput }
@@ -268,14 +274,25 @@ if (-not $reuseEnv) {
 }
 
 if ($updateBrowser) {
-    Write-Host "[0/2] 正在拉取最新浏览器内核镜像 (claude-box)..." -ForegroundColor Cyan
-    docker compose pull claude-box
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host "[提示] 镜像拉取失败（可能未配置 Docker 代理），继续使用本地镜像启动..." -ForegroundColor Yellow
+    if ($isDesktop) {
+        Write-Host "[0/2] 正在拉取最新底座并重建全能桌面镜像 (claude-box)..." -ForegroundColor Cyan
+        docker compose build --pull claude-box
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "[提示] 重建失败（可能未配置 Docker 代理），继续使用本地镜像启动..." -ForegroundColor Yellow
+        }
+    } else {
+        Write-Host "[0/2] 正在拉取最新浏览器内核镜像 (claude-box)..." -ForegroundColor Cyan
+        docker compose pull claude-box
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "[提示] 镜像拉取失败（可能未配置 Docker 代理），继续使用本地镜像启动..." -ForegroundColor Yellow
+        }
     }
 }
 
 Write-Host ""
+if ($isDesktop) {
+    Write-Host "[提示] 模式 C（全能桌面）首次构建约需 5~7 分钟（镜像约 5~6 GB，建议 16 GB+ 内存），后续启动秒开。" -ForegroundColor Yellow
+}
 Write-Host "[1/2] 正在构建并启动双容器零泄露沙箱..." -ForegroundColor Cyan
 docker compose up -d --build --force-recreate
 if ($LASTEXITCODE -ne 0) {

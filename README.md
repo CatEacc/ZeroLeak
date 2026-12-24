@@ -7,7 +7,7 @@
 
 **Claude / ChatGPT / Codex 零泄露防封隔离沙箱**：专门解决“明明买了干净美国节点甚至真家宽，依然因为浏览器串 Cookie、代理闪断回退国内 IP 或终端悄悄直连而连坐封号”的问题。
 
-提供轻重双模式：**约 108KB 轻量单文件 EXE（自带黑猫盾徽与一键时区同步）** 与 **Docker 双容器物理断网锁（`iptables OUTPUT DROP`，代理掉线 0 字节泄露）**。
+提供轻、中、重三档模式：**模式 A（约 108KB 单文件 EXE 免 Docker）**、**模式 B（Docker 双容器轻量纯浏览器物理断网锁）** 与 **模式 C（Docker 全能 Linux 桌面：官方 Chrome + 官方 Claude Desktop + Claude Code 终端，复用同一套 `iptables OUTPUT DROP` 物理断网锁）**。
 
 ![ZeroLeak 零泄露 AI 沙箱一键总控菜单与物理断网锁](docs/zeroleak_preview.png)
 
@@ -25,16 +25,17 @@ irm https://raw.githubusercontent.com/CatEacc/ZeroLeak/main/install.ps1 | iex
 bash <(curl -fsSL https://raw.githubusercontent.com/CatEacc/ZeroLeak/main/install.sh)
 ```
 
-> 菜单内置 `[1]` 下载并启动桌面 `ZeroLeak.exe`、`[2]` 一键拉起 Docker 物理断网锁（免装 Git）、`[3]` 5 项掐断验收、`[4]` 升级浏览器内核、`[5]` 停止沙箱、`[6]` 一键复制多开、`[7]` 一键同步/恢复 Windows 系统时区。
+> 菜单内置 `[1]` 模式 A 下载并启动桌面 `ZeroLeak.exe`、`[2]` 模式 B 轻量纯浏览器物理断网锁（端口 3000）、`[3]` 模式 C 全能 Linux 桌面（Chrome + 官方 Claude Desktop + Claude Code，端口 3001，建议 16 GB+ 内存）、`[4]` 5 项掐断验收、`[5]` 升级内核/重建桌面、`[6]` 停止沙箱、`[7]` 一键复制多开、`[8]` 一键同步/恢复 Windows 系统时区。
 >
 > 不想敲命令？Windows 也可直接去 [Releases](https://github.com/CatEacc/ZeroLeak/releases) 下载 `ZeroLeak.exe` 到桌面双击即用。
 
-# 模式怎么选（90% 人选模式 A，高价值主号选模式 B）
+# 模式怎么选（三档按需选择）
 
-| 模式 | 适合谁 | 核心防封机制 | 支持平台 |
+| 模式 | 适合谁 | 核心防封机制 | 资源占用 / 建议配置 |
 | :--- | :--- | :--- | :--- |
-| **模式 A：轻量版（约 108KB 单文件 EXE / CLI）** | 日常多号、不想装 Docker | 原生 Chrome 独立 Profile 隔离 + 双库家宽体检 + `claude.ai` 实见出口比对 + 一键同步时区 + 代理离线拦截 | Windows (.NET 4.8) / macOS / Linux |
-| **模式 B：硬核版（Docker 双容器物理断网锁）** | Claude Max / 高价值主号 / 开发者 | 内置 Xray-core + `iptables OUTPUT DROP` 网卡级断网锁（含内置 DNS 封死），代理闪断 **0 字节回退直连** | Windows / macOS / Linux (Docker) |
+| **模式 A：轻量单文件（约 108KB EXE / CLI）** | 日常多号、不想装 Docker | 原生 Chrome 独立 Profile 隔离 + 双库家宽体检 + `claude.ai` 实见出口比对 + 一键同步时区 + 代理离线拦截 | 极轻，免 Docker，任意配置即用 |
+| **模式 B：Docker 轻量纯浏览器（端口 3000）** | Claude Max / 高价值主力号（网页版） | 内置 Xray-core + `iptables OUTPUT DROP` 网卡级断网锁（含内置 DNS 封死），代理闪断 **0 字节回退直连** | 镜像约 1 GB，内存几百 MB~1 GB |
+| **模式 C：Docker 全能 Linux 桌面（端口 3001）** | 既要物理断网锁，又要跑官方 Claude Desktop + Claude Code 写代码 | 与模式 B 复用同一套 `proxy-gate` 物理断网锁，内含 XFCE 桌面 + 官方 Chrome + 官方 Linux 版 Claude Desktop + Node 22 / Claude Code 终端 + 独立 `workspace` 挂载 | 镜像约 5~6 GB，首次构建约 5~7 分钟，**建议 16 GB 内存以上电脑使用** |
 
 > 还没买 VPS？自建机房推荐（含 AFF 官网同价）：[搬瓦工 BandwagonHost（优惠码 `BWHCGLUKKB` 立减 6.77%）](https://bandwagonhost.com/aff.php?aff=86554) · [DMIT 美西 / 亚太三网优化](https://www.dmit.io/aff.php?aff=27495)
 >
@@ -86,10 +87,21 @@ bash <(curl -fsSL https://raw.githubusercontent.com/CatEacc/ZeroLeak/main/instal
 </details>
 
 <details>
-<summary>4. 模式 A 和模式 B 到底怎么选？</summary>
+<summary>4. 模式 A、B、C 到底怎么选？</summary>
 
 - **选模式 A**：日常轻量多开、想双击即用、不想装 Docker Desktop，配合本地代理客户端固定单节点规则使用。
-- **选模式 B**：Claude Max / 高价值主力号 / 担心代理客户端崩掉或规则切错瞬间回退国内 IP，用 Docker 物理断网锁彻底兜底。
+- **选模式 B**：Claude Max / 高价值主力号（主要用网页版），担心代理客户端崩掉或规则切错瞬间回退国内 IP，用轻量双容器物理断网锁彻底兜底。
+- **选模式 C**：电脑有 **16 GB 及以上内存**，希望把网页版 Chrome、官方 Linux 版 Claude Desktop 和终端 Claude Code 全部关进同一间物理断网锁 Linux 桌面里使用，且不想暴露宿主机其他盘符（仅挂载独立 `workspace` 目录）。
+</details>
+
+<details>
+<summary>5. 为什么隔离桌面和浏览器锁死英文界面？能不能汉化，有什么风险？</summary>
+
+- **正常中文聊天完全没问题**：模式 C 已预装 `fonts-noto-cjk` 中文字体，中文对话、代码注释都不会变方块，可以直接输入或粘贴中文。
+- **为什么系统语言和浏览器必须锁 `en_US.UTF-8`**：Anthropic 与 Cloudflare 会校验 `Accept-Language`、`navigator.language` 和时区一致性；美国出口 IP 配简体中文系统语言属于高危风控特征，所以容器底层必须锁死英文。
+- **如果实在想看中文界面，有哪些取巧方案和对应风险？**
+  1. **网页版 Chrome 临时翻译插件（低~中风险，勉强可用）**：在网页端 Chrome 里按需使用翻译扩展将英文按钮翻成中文，但**务必注意风险**：任何第三方浏览器扩展都会增加浏览器指纹唯一性，并可能产生额外 DOM 改写或外部请求；**严禁在登录、验证、绑卡付款页面启用翻译插件**，用完建议关闭。
+  2. **绝对不要修改浏览器/系统 `zh-CN` 语言**，也**不要强行解包汉化 Claude Desktop 的 `app.asar`**（会破坏官方签名与自动更新，且可能触发 Electron 客户端完整性异常）。
 </details>
 
 # 文档与在线工具
