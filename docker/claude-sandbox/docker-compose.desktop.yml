@@ -1,5 +1,6 @@
 services:
   proxy-gate:
+    hostname: desktop-pc
     build:
       context: ./proxy-gate
       dockerfile: Dockerfile

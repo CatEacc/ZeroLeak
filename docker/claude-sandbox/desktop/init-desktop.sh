@@ -107,8 +107,29 @@ Icon=system-software-update
 Terminal=false
 EOF
 
+# Clean stale Chrome/Chromium SingletonLock after container recreate
+rm -f /config/.config/google-chrome/Singleton* /config/.config/chromium/Singleton*
+
 chmod 755 /config/Desktop/*.desktop
-chown abc:abc /config/Desktop /config/workspace
-# Owned by root:root (0755, non-writable by abc) so XFCE 4.18+ treats launchers
-# as system-trusted without calling gvfs-metadata (which times out in webtop).
-chown root:root /config/Desktop/*.desktop
+chown -R abc:abc /config/Desktop /config/workspace
+
+# Autostart helper: once XFCE session + gvfs are up, mark all Desktop launchers trusted
+cat > /usr/local/bin/zeroleak-trust-desktop <<'EOF'
+#!/usr/bin/env bash
+for f in /config/Desktop/*.desktop; do
+  [ -f "$f" ] || continue
+  cs="$(sha256sum "$f" | awk '{print $1}')"
+  gio set -t string "$f" metadata::xfce-exe-checksum "$cs" 2>/dev/null || true
+done
+EOF
+chmod +x /usr/local/bin/zeroleak-trust-desktop
+
+mkdir -p /etc/xdg/autostart
+cat > /etc/xdg/autostart/zeroleak-trust-desktop.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=ZeroLeak Trust Desktop Launchers
+Exec=/usr/local/bin/zeroleak-trust-desktop
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true
+EOF
