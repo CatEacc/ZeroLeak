@@ -22,7 +22,7 @@
   <text x="99" y="60.5" fill="#18181b" font-size="12.5" font-weight="500" font-family="ui-monospace,SFMono-Regular,Consolas,monospace">v1.1.0  |  iptables Kill-Switch  |  Win / Mac / Linux</text>
 
   <text x="64" y="142" fill="url(#tg)" font-size="52" font-weight="800" letter-spacing="-1.2" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,Microsoft YaHei,sans-serif">ZeroLeak</text>
-  <text x="64" y="188" fill="#3f3f46" font-size="19" font-weight="400" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,Microsoft YaHei,sans-serif">Claude / ChatGPT 零泄露防封隔离沙箱 · 专治 Mac 钥匙串残留与代理闪断裸连</text>
+  <text x="64" y="188" fill="#3f3f46" font-size="19" font-weight="400" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,Microsoft YaHei,sans-serif">Claude / ChatGPT 零泄露防封隔离沙箱 · 解决 Mac 钥匙串残留与代理闪断直连</text>
   <rect x="64" y="232" width="340" height="72" rx="14" fill="#f4f4f5" stroke="rgba(9,9,11,0.11)" stroke-width="1"/>
   <text x="84" y="261" fill="#09090b" font-size="15.5" font-weight="600" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,Microsoft YaHei,sans-serif">模式 A · 轻量单文件 EXE</text>
   <text x="84" y="287" fill="#3f3f46" font-size="13" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,Microsoft YaHei,sans-serif">108KB 免 Docker · 6 项体检 + 独立 Chrome</text>

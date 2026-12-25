@@ -31,8 +31,6 @@ bash <(curl -fsSL https://raw.githubusercontent.com/CatEacc/ZeroLeak/main/instal
 >
 > 仅使用 **模式 A（免 Docker 轻量单文件版）** 且不想敲命令？Windows 也可直接去 [Releases](https://github.com/CatEacc/ZeroLeak/releases) 下载 `ZeroLeak.exe` 到桌面双击即用；如需使用 **模式 B / 模式 C（Docker 物理断网锁）**，请运行上方一行总控命令自动拉取部署。
 
-![ZeroLeak 零泄露 AI 沙箱一键总控菜单与物理断网锁](docs/zeroleak_preview.png)
-
 # 为什么需要隔离沙箱（宿主机裸跑 vs ZeroLeak）
 
 | 常见封号场景 | 宿主机直接裸跑 | ZeroLeak 隔离沙箱 |
@@ -56,7 +54,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/CatEacc/ZeroLeak/main/instal
 
 ### 第 2 步：启动前体检 / 锁网，确认出口无泄露再进号
 
-- **模式 A（轻量版）**：启动前自动执行 6 项体检——用 `ip-api.com` + `ipapi.is` 双库交叉验真出口属性、拉取 `claude.ai/cdn-cgi/trace` 核对 Claude 实际看到的 IP（防止分流分裂或 IPv6 落入机房段）、核对本地系统时区，并在启动浏览器/终端前检查本地代理端口在线状态，同时关闭 QUIC 与非代理 WebRTC UDP。
+- **模式 A（轻量版）**：启动前自动执行 6 项体检——用 `ip-api.com` + `ipapi.is` 双库交叉核对出口属性、拉取 `claude.ai/cdn-cgi/trace` 核对 Claude 实际看到的 IP（防止分流分裂或 IPv6 落入机房段）、核对本地系统时区，并在启动浏览器/终端前检查本地代理端口在线状态，同时关闭 QUIC 与非代理 WebRTC UDP。
 - **模式 B（Docker 断网锁）**：`proxy-gate` 容器启动时自动下发 `iptables OUTPUT DROP` 规则，只放行目标节点 IP:端口并封死 Docker 内置 DNS（`127.0.0.11`）；启动完成后在本机浏览器打开 `http://127.0.0.1:3000` 即可进入完全独立的英文密室浏览器（外面电脑照常国内直连刷微信，互不干扰）。
 
 ### 第 3 步：跑一次掐断验收（模式 B / C），确认 0 字节泄露
@@ -156,7 +154,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/CatEacc/ZeroLeak/main/instal
 
 - **Windows 单文件下载**：[Releases](https://github.com/CatEacc/ZeroLeak/releases)
 - **Docker 物理断网锁逐屏保姆教程**：[docker/claude-sandbox/README.md](docker/claude-sandbox/README.md)（含 Docker 装 D 盘不占 C 盘、WSL 开启、实测掐断验证与多开步骤）
-- **防封与家宽验真百科**：[GitHub Wiki](https://github.com/CatEacc/ZeroLeak/wiki)
+- **防封与家宽检测百科**：[GitHub Wiki](https://github.com/CatEacc/ZeroLeak/wiki)
 - **100 分在线防漏自检 & 第三方交叉复核**：[cateacc.github.io/check.html](https://cateacc.github.io/check.html) · [browserleaks.com/webrtc](https://browserleaks.com/webrtc) · [ipleak.net](https://ipleak.net/) · [开源总门户](https://cateacc.github.io/)
 
 # 帮助
