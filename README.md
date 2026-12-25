@@ -119,6 +119,15 @@ bash <(curl -fsSL https://raw.githubusercontent.com/CatEacc/ZeroLeak/main/instal
 - **XFCE 桌面缩放技巧**：按住 **`Alt` + 鼠标右键** 在终端或任意窗口内拖动即可顺滑调整窗口大小；双击标题栏或点右上角 `+` 最大化；终端内 `Ctrl + Shift + =` / `Ctrl + -` 缩放字号。
 </details>
 
+<details>
+<summary>7. macOS 用户防封避坑与换号彻底清指纹（必看）</summary>
+
+- **macOS 优先用模式 C（Docker 独立 Linux 桌面）**：在 macOS 宿主机直接跑 Claude Code 容易踩三个独有坑——系统 Login Keychain（`Claude Code-device-keys`）跨号残留、Keychain OAuth 刷新锁竞争，以及 `mDNSResponder` 在 `strict-route: false` 时穿透 TUN 漏国内 DNS。放进模式 C Linux 容器里可以彻底绕开。
+- **同机换号必清持久设备指纹**：新版 Claude Code 会生成持久 ECDSA P-256 设备密钥并注册远端指纹，单纯执行 `/logout` 不会清除。模式 A 换号建议新建独立环境目录（或删除旧环境里的 `.device-keys.json` 与 `.claude.json`）；模式 C 换号请复制新目录独立运行；如果在 macOS 宿主机跑过 CLI，还需在「钥匙串访问」中手动删掉 `Claude Code-device-keys`。
+- **严禁安装窃取 Cookie / OAuth 的第三方用量监控插件**（如 CodexBar 等菜单栏工具）：这类工具会在后台裸发无浏览器 UA、无 `cf_clearance` 的高频轮询请求，极易触发 Cloudflare 与平台机器人风控并连坐主号。
+- **叠加去广告规则注意放行 KYC 探针**：如果本地代理客户端开启了通用去广告规则（如 `reject.yaml`），务必将 `withpersona.com`、`fpcdn.io`、`fptls.com`、`fpjs.io` 排在拦截规则之前走代理放行，避免触发 Persona 身份验证（KYC）时误杀反欺诈探针导致秒拒。
+</details>
+
 # 文档与在线工具
 
 - **Windows 单文件下载**：[Releases](https://github.com/CatEacc/ZeroLeak/releases)
