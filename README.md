@@ -1,11 +1,21 @@
-# ZeroLeak
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/hero-light.svg">
+  <img alt="ZeroLeak — Claude / ChatGPT 零泄露防封隔离沙箱" src="docs/hero-dark.svg" width="100%">
+</picture>
 
 [![Release](https://img.shields.io/github/v/release/CatEacc/ZeroLeak?style=flat-square&label=Release)](https://github.com/CatEacc/ZeroLeak/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/CatEacc/ZeroLeak/build.yml?branch=main&style=flat-square&label=CI%20Build)](https://github.com/CatEacc/ZeroLeak/actions/workflows/build.yml)
 [![License](https://img.shields.io/github/license/CatEacc/ZeroLeak?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-555?style=flat-square)](#一键安装与启动无需手动-git-clone)
 
-**Claude / ChatGPT / Codex 零泄露防封隔离沙箱**：专门解决“明明买了干净美国节点甚至真家宽，依然因为浏览器串 Cookie、代理闪断回退国内 IP 或终端悄悄直连而连坐封号”的问题。
+**Claude / ChatGPT / Codex 零泄露防封隔离沙箱**：专门解决“明明买了干净美国节点甚至真家宽，依然因为浏览器串 Cookie、代理闪断回退国内 IP、macOS 钥匙串残留或终端悄悄直连而连坐封号”的问题。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/compare-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/compare-light.svg">
+  <img alt="宿主机裸跑 vs ZeroLeak 物理断网锁隔离对比" src="docs/compare-dark.svg" width="100%">
+</picture>
 
 提供轻、中、重三档模式：**模式 A（约 108KB 单文件 EXE 免 Docker）**、**模式 B（Docker 双容器轻量纯浏览器物理断网锁）** 与 **模式 C（Docker 全能 Linux 桌面：官方 Chrome + 官方 Claude Desktop + Claude Code 终端，复用同一套 `iptables OUTPUT DROP` 物理断网锁）**。
 
