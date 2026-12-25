@@ -11,25 +11,17 @@
 
 **Claude / ChatGPT / Codex 零泄露防封隔离沙箱**：专门解决“明明买了干净美国节点甚至真家宽，依然因为浏览器串 Cookie、代理闪断回退国内 IP、macOS 钥匙串残留或终端悄悄直连而连坐封号”的问题。
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/compare-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="docs/compare-light.svg">
-  <img alt="宿主机裸跑 vs ZeroLeak 物理断网锁隔离对比" src="docs/compare-dark.svg" width="100%">
-</picture>
-
-提供轻、中、重三档模式：**模式 A（约 108KB 单文件 EXE 免 Docker）**、**模式 B（Docker 双容器轻量纯浏览器物理断网锁）** 与 **模式 C（Docker 全能 Linux 桌面：官方 Chrome + 官方 Claude Desktop + Claude Code 终端，复用同一套 `iptables OUTPUT DROP` 物理断网锁）**。
-
-![ZeroLeak 零泄露 AI 沙箱一键总控菜单与物理断网锁](docs/zeroleak_preview.png)
-
 # 一键安装与启动（无需手动 git clone）
 
-**Windows（打开 PowerShell 粘贴一行即可弹出总控菜单）：**
+### 第 1 步：复制对应系统的一行总控命令，粘进终端回车
+
+**Windows（打开 PowerShell 粘贴回车，弹出总控菜单）：**
 
 ```powershell
 irm https://raw.githubusercontent.com/CatEacc/ZeroLeak/main/install.ps1 | iex
 ```
 
-**macOS / Linux（打开终端粘贴一行）：**
+**macOS / Linux（打开终端粘贴回车）：**
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/CatEacc/ZeroLeak/main/install.sh)
@@ -39,15 +31,26 @@ bash <(curl -fsSL https://raw.githubusercontent.com/CatEacc/ZeroLeak/main/instal
 >
 > 仅使用 **模式 A（免 Docker 轻量单文件版）** 且不想敲命令？Windows 也可直接去 [Releases](https://github.com/CatEacc/ZeroLeak/releases) 下载 `ZeroLeak.exe` 到桌面双击即用；如需使用 **模式 B / 模式 C（Docker 物理断网锁）**，请运行上方一行总控命令自动拉取部署。
 
+![ZeroLeak 零泄露 AI 沙箱一键总控菜单与物理断网锁](docs/zeroleak_preview.png)
+
+# 为什么需要隔离沙箱（宿主机裸跑 vs ZeroLeak）
+
+| 常见封号场景 | 宿主机直接裸跑 | ZeroLeak 隔离沙箱 |
+| :--- | :--- | :--- |
+| **代理崩溃 / 切换瞬间** | 静默回退国内直连，遥测秒漏真实 IP | `iptables OUTPUT DROP` 物理断网锁，**0 字节回退直连** |
+| **macOS 钥匙串与定位** | `Claude Code-device-keys` 跨号残留，Wi-Fi 把时区弹回国内 | 独立 Linux 容器无 macOS Keychain，`TZ` 写死不回弹 |
+| **WebRTC 与 UDP 443** | 浏览器 UDP 旁路直连，宿主机难按进程封死 | 100% 流量强制走隧道，防漏自检实测 **100 / 100** |
+| **系统语言与多号串 Cookie** | 美国 IP 配 `zh-CN`，多号共用浏览器缓存连坐 | 锁死 `en_US.UTF-8`（支持中文输入），一环境一卷隔离多开 |
+
 # 模式怎么选（三档按需选择）
 
 | 模式 | 适合谁 | 核心防封机制 | 资源占用 / 建议配置 |
 | :--- | :--- | :--- | :--- |
-| **模式 A：轻量单文件（约 108KB EXE / CLI）** | 日常多号、不想装 Docker | 原生 Chrome 独立 Profile 隔离 + 双库家宽体检 + `claude.ai` 实见出口比对 + 一键同步时区 + 代理离线拦截 | 极轻，免 Docker，任意配置即用 |
-| **模式 B：Docker 轻量纯浏览器（端口 3000）** | Claude Max / 高价值主力号（网页版） | 内置 Xray-core + `iptables OUTPUT DROP` 网卡级断网锁（含内置 DNS 封死），代理闪断 **0 字节回退直连** | 镜像约 1 GB，内存几百 MB 至 1 GB |
-| **模式 C：Docker 全能 Linux 桌面（端口 3001）** | 既要物理断网锁，又要跑官方 Claude Desktop + Claude Code 写代码 | 与模式 B 复用同一套 `proxy-gate` 物理断网锁，内含 XFCE 桌面 + 官方 Chrome + 官方 Linux 版 Claude Desktop + Node 22 / Claude Code 终端 + 独立 `workspace` 挂载 | 镜像约 5-6 GB，首次构建约 5-7 分钟，**建议 16 GB 内存以上电脑使用** |
+| **模式 A · 轻量 EXE** | 日常多号、不想装 Docker | 约 108KB 单文件 · 独立 Chrome Profile + 6 项体检 + `claude.ai` 实见出口比对 + 一键同步时区 | 极轻，免 Docker，任意配置即用 |
+| **模式 B · Docker 浏览器** | Claude Max / 高价值主力号（网页版） | 端口 3000 · 内置 Xray + `iptables OUTPUT DROP` 物理断网锁（封死内置 DNS `127.0.0.11`） | 镜像约 1 GB，内存几百 MB 至 1 GB |
+| **模式 C · 独立 Linux 桌面** | 既要物理断网锁，又要跑桌面端与 CLI | 端口 3001 · 复用物理断网锁 + XFCE + 官方 Chrome + 官方 Claude Desktop + Claude Code | 镜像约 5-6 GB，**建议 16 GB+ 内存** |
 
-> 还没买 VPS？自建机房推荐（含 AFF 官网同价）：[搬瓦工 BandwagonHost（优惠码 `BWHCGLUKKB` 立减 6.77%）](https://bandwagonhost.com/aff.php?aff=86554) · [DMIT 美西 / 亚太三网优化](https://www.dmit.io/aff.php?aff=27495)
+> 还没买 VPS？自建机房推荐（含 AFF 官网同价）：[搬瓦工 BandwagonHost（优惠码 BWHCGLUKKB 立减 6.77%）](https://bandwagonhost.com/aff.php?aff=86554) · [DMIT 美西 / 亚太三网优化](https://www.dmit.io/aff.php?aff=27495)
 >
 > 需要原生双 ISP 家宽（美国 ATT / Verizon / 台湾 HiNet）或技术支持？联系 [@yuanshenSHBot](https://t.me/yuanshenSHBot)。
 
@@ -56,7 +59,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/CatEacc/ZeroLeak/main/instal
 - **模式 A（轻量版）**：启动前自动执行 6 项体检——用 `ip-api.com` + `ipapi.is` 双库交叉验真出口属性、拉取 `claude.ai/cdn-cgi/trace` 核对 Claude 实际看到的 IP（防止分流分裂或 IPv6 落入机房段）、核对本地系统时区，并在启动浏览器/终端前检查本地代理端口在线状态，同时关闭 QUIC 与非代理 WebRTC UDP。
 - **模式 B（Docker 断网锁）**：`proxy-gate` 容器启动时自动下发 `iptables OUTPUT DROP` 规则，只放行目标节点 IP:端口并封死 Docker 内置 DNS（`127.0.0.11`）；启动完成后在本机浏览器打开 `http://127.0.0.1:3000` 即可进入完全独立的英文密室浏览器（外面电脑照常国内直连刷微信，互不干扰）。
 
-### 第 3 步：跑一次掐断验收（仅模式 B）确认 0 字节泄露
+### 第 3 步：跑一次掐断验收（模式 B / C），确认 0 字节泄露
 
 - Windows 直接双击 `docker/claude-sandbox/verify.bat`（macOS / Linux 运行 `bash verify.sh`），自动执行 5 项实测：双容器状态、强行绕过代理直连 `1.1.1.1` 必被掐死、内置 DNS `127.0.0.11` 必被拦截、海外 `ipinfo.io` 出口核验、国内 `myip.ipip.net` 视角无泄露。
 
@@ -160,17 +163,16 @@ bash <(curl -fsSL https://raw.githubusercontent.com/CatEacc/ZeroLeak/main/instal
 
 ```text
 CLI 常用模式:
+  zeroleak.ps1 -Name <id> -Proxy <url>                 6 项体检并拉起隔离浏览器
+  zeroleak.ps1 -Name <id> -Proxy <url> -Mode terminal  仅拉起隔离 AI CLI 终端
+  zeroleak.ps1 -Name <id> -Proxy <url> -Mode check     仅执行 6 项体检不启动窗口
 
-  zeroleak.ps1 -Name <id> -Proxy <url>                  6 项体检并拉起隔离浏览器
-  zeroleak.ps1 -Name <id> -Proxy <url> -Mode terminal   仅拉起隔离 AI CLI 终端
-  zeroleak.ps1 -Name <id> -Proxy <url> -Mode check      仅执行 6 项体检不启动窗口
-
-  zeroleak.sh --name <id> --proxy <url>                 macOS / Linux 体检并启动浏览器
+  zeroleak.sh --name <id> --proxy <url>                macOS / Linux 启动隔离浏览器
   zeroleak.sh --name <id> --proxy <url> --mode terminal macOS / Linux 启动隔离终端
 
-Docker 双容器物理断网锁:
-  Windows:       双击 docker/claude-sandbox/start.bat (验证双击 verify.bat，停止双击 stop.bat)
-  macOS / Linux: bash docker/claude-sandbox/start.sh (验证运行 bash docker/claude-sandbox/verify.sh)
+Docker 物理断网锁 (位于 docker/claude-sandbox/):
+  Windows:       双击 start.bat 启动 | verify.bat 验收 | stop.bat 停止
+  macOS / Linux: bash start.sh  启动 | bash verify.sh  | bash stop.sh
 
 反馈问题: https://github.com/CatEacc/ZeroLeak/issues
 频道 / 群: https://t.me/CatCryptoMaster · https://t.me/loorigroup
