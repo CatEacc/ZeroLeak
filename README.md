@@ -21,6 +21,24 @@ irm https://raw.githubusercontent.com/CatEacc/ZeroLeak/main/install.ps1 | iex
 bash <(curl -fsSL https://raw.githubusercontent.com/CatEacc/ZeroLeak/main/install.sh)
 ```
 
+如果你用 `Claude Code` / `Codex` / `Antigravity`，也可以直接装 Skill 或发提示词让 AI 帮你选档部署：
+
+```bash
+npx skills add CatEacc/ZeroLeak
+```
+
+<details>
+<summary>懒得手动折腾？复制提示词发给 AI Agent（Claude Code / Codex / Antigravity），自动选档部署并验收</summary>
+
+```text
+请读取 https://github.com/CatEacc/ZeroLeak 的说明和脚本，帮我部署 ZeroLeak 隔离沙箱：
+1. 先检查我电脑的系统和内存，给我推荐最合适的模式（模式 A 免 Docker 轻量版 / 模式 B Docker 轻量浏览器 / 模式 C Docker 全能 Linux 桌面），确认后再动手；
+2. 帮我完成安装并接入我提供的节点信息，不改动我宿主机原有的代理配置；
+3. 如果选了模式 B 或模式 C，部署完自动跑一遍 5 项物理断网掐断验收（verify.bat / verify.sh），确认 0 字节直连泄露后把访问地址发我。
+```
+
+</details>
+
 > 菜单内置 `[1]` 模式 A 下载并启动桌面 `ZeroLeak.exe`、`[2]` 模式 B 轻量纯浏览器物理断网锁（端口 3000）、`[3]` 模式 C 全能 Linux 桌面（Chrome + 官方 Claude Desktop + Claude Code，端口 3001，建议 16 GB+ 内存）、`[4]` 5 项掐断验收、`[5]` 升级内核/重建桌面、`[6]` 停止沙箱、`[7]` 一键复制多开、`[8]` 一键同步/恢复 Windows 系统时区。
 >
 > 仅使用 **模式 A（免 Docker 轻量单文件版）** 且不想敲命令？Windows 也可直接去 [Releases](https://github.com/CatEacc/ZeroLeak/releases) 下载 `ZeroLeak.exe` 到桌面双击即用；如需使用 **模式 B / 模式 C（Docker 物理断网锁）**，请运行上方一行总控命令自动拉取部署。
