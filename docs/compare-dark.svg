@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 326" width="1200" height="326" role="img" aria-label="ZeroLeak 隔离前后对比">
+  <rect width="1200" height="326" rx="22" fill="#050507" stroke="rgba(255,255,255,0.11)" stroke-width="1"/>
+
+  <rect x="28" y="24" width="556" height="278" rx="16" fill="rgba(255,255,255,0.025)" stroke="rgba(255,255,255,0.11)" stroke-width="1"/>
+  <circle cx="56" cy="56" r="4" fill="#f87171"/>
+  <text x="70" y="61" fill="#f4f4f5" font-size="17" font-weight="700" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,Microsoft YaHei,sans-serif">宿主机裸跑 Claude / 浏览器</text>
+  <text x="488" y="60" fill="#f87171" font-size="13" font-weight="600" font-family="ui-monospace,Consolas,monospace">高危漏流</text>
+  
+    <rect x="54" y="96" width="504" height="44" rx="10" fill="rgba(255,255,255,0.03)"/>
+    <circle cx="72" cy="118" r="3.5" fill="#f87171"/>
+    <text x="86" y="122" fill="#f4f4f5" font-size="13.5" font-weight="600" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,Microsoft YaHei,sans-serif">代理崩溃 / 切换瞬间</text>
+    <text x="250" y="122" fill="#a1a1aa" font-size="12.5" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,Microsoft YaHei,sans-serif">静默回退国内直连，遥测秒漏真实 IP</text>
+    <rect x="54" y="148" width="504" height="44" rx="10" fill="rgba(255,255,255,0.03)"/>
+    <circle cx="72" cy="170" r="3.5" fill="#f87171"/>
+    <text x="86" y="174" fill="#f4f4f5" font-size="13.5" font-weight="600" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,Microsoft YaHei,sans-serif">macOS 钥匙串 &amp; 定位</text>
+    <text x="250" y="174" fill="#a1a1aa" font-size="12.5" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,Microsoft YaHei,sans-serif">Keychain 跨号残留，Wi-Fi 把时区弹回国内</text>
+    <rect x="54" y="200" width="504" height="44" rx="10" fill="rgba(255,255,255,0.03)"/>
+    <circle cx="72" cy="222" r="3.5" fill="#f87171"/>
+    <text x="86" y="226" fill="#f4f4f5" font-size="13.5" font-weight="600" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,Microsoft YaHei,sans-serif">WebRTC &amp; UDP 443</text>
+    <text x="250" y="226" fill="#a1a1aa" font-size="12.5" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,Microsoft YaHei,sans-serif">浏览器 UDP 旁路直连，宿主机难按进程封死</text>
+    <rect x="54" y="252" width="504" height="44" rx="10" fill="rgba(255,255,255,0.03)"/>
+    <circle cx="72" cy="274" r="3.5" fill="#f87171"/>
+    <text x="86" y="278" fill="#f4f4f5" font-size="13.5" font-weight="600" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,Microsoft YaHei,sans-serif">环境语言 &amp; 浏览器串号</text>
+    <text x="250" y="278" fill="#a1a1aa" font-size="12.5" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,Microsoft YaHei,sans-serif">美国 IP 配 zh-CN，多号共用 Cookie 连坐</text>
+
+  <rect x="616" y="24" width="556" height="278" rx="16" fill="rgba(255,255,255,0.055)" stroke="rgba(255,255,255,0.11)" stroke-width="1"/>
+  <circle cx="644" cy="56" r="4" fill="#4ade80"/>
+  <text x="658" y="61" fill="#f4f4f5" font-size="17" font-weight="700" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,Microsoft YaHei,sans-serif">ZeroLeak 物理断网锁隔离沙箱</text>
+  <text x="1062" y="60" fill="#4ade80" font-size="13" font-weight="600" font-family="ui-monospace,Consolas,monospace">100 / 100</text>
+  
+    <rect x="642" y="96" width="504" height="44" rx="10" fill="rgba(255,255,255,0.03)"/>
+    <circle cx="660" cy="118" r="3.5" fill="#4ade80"/>
+    <text x="674" y="122" fill="#f4f4f5" font-size="13.5" font-weight="600" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,Microsoft YaHei,sans-serif">iptables 物理断网锁</text>
+    <text x="838" y="122" fill="#a1a1aa" font-size="12.5" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,Microsoft YaHei,sans-serif">代理一断立刻掐死全部直连，零裸连窗口</text>
+    <rect x="642" y="148" width="504" height="44" rx="10" fill="rgba(255,255,255,0.03)"/>
+    <circle cx="660" cy="170" r="3.5" fill="#4ade80"/>
+    <text x="674" y="174" fill="#f4f4f5" font-size="13.5" font-weight="600" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,Microsoft YaHei,sans-serif">独立 Linux 桌面容器</text>
+    <text x="838" y="174" fill="#a1a1aa" font-size="12.5" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,Microsoft YaHei,sans-serif">无 macOS Keychain，TZ 环境变量写死不回弹</text>
+    <rect x="642" y="200" width="504" height="44" rx="10" fill="rgba(255,255,255,0.03)"/>
+    <circle cx="660" cy="222" r="3.5" fill="#4ade80"/>
+    <text x="674" y="226" fill="#f4f4f5" font-size="13.5" font-weight="600" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,Microsoft YaHei,sans-serif">100% 流量强制走隧道</text>
+    <text x="838" y="226" fill="#a1a1aa" font-size="12.5" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,Microsoft YaHei,sans-serif">WebRTC / DNS / IPv6 零泄露，实测 100 / 100</text>
+    <rect x="642" y="252" width="504" height="44" rx="10" fill="rgba(255,255,255,0.03)"/>
+    <circle cx="660" cy="274" r="3.5" fill="#4ade80"/>
+    <text x="674" y="278" fill="#f4f4f5" font-size="13.5" font-weight="600" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,Microsoft YaHei,sans-serif">一环境一卷隔离多开</text>
+    <text x="838" y="278" fill="#a1a1aa" font-size="12.5" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,PingFang SC,Microsoft YaHei,sans-serif">内置官方 Chrome + Claude Desktop + Code CLI</text>
+</svg>
