@@ -127,8 +127,16 @@ bash <(curl -fsSL https://raw.githubusercontent.com/CatEacc/ZeroLeak/main/instal
   - **系统定位时区回弹**：手动改完时区若忘了关「根据当前位置自动设置时区」和定位服务，连 Wi-Fi 或重启后会自动弹回国内时区。
   - **多代理静默裸连与 UDP 旁路**：多款代理软件或公司 VPN 抢系统代理后，只认系统代理的桌面端会静默裸连；macOS 也不易像 Windows 防火墙那样按进程封死浏览器 UDP/QUIC，`mDNSResponder` 在 TUN `strict-route: false` 时还可能穿透漏国内 DNS。放进模式 C Linux 容器里（`iptables` 物理断网锁 + 写死 `TZ`）可一次绕开。
 - **同机换号必清持久设备指纹**：新版 Claude Code 会生成持久 ECDSA P-256 设备密钥并注册远端指纹，单纯执行 `/logout` 不会清除。模式 A 换号建议新建独立环境目录（或删除旧环境里的 `.device-keys.json` 与 `.claude.json`）；模式 C 换号请复制新目录独立运行；如果在 macOS 宿主机跑过 CLI，还需在「钥匙串访问」中手动删掉 `Claude Code-device-keys`（设了 `CLAUDE_CONFIG_DIR` 时带 8 位路径哈希后缀）。
-- **严禁安装窃取 Cookie / OAuth 的第三方用量监控插件**（如 CodexBar 等菜单栏工具）：这类工具会在后台裸发无浏览器 UA、无 `cf_clearance` 的高频轮询请求，并可能与 CLI 抢钥匙串，极易触发机器人风控并连坐主号。
+- **严禁安装窃取 Cookie / OAuth 的第三方用量监控插件**（如 CodexBar、OpenUsage、Orca 等菜单栏工具）：Anthropic 在 2026-12-14 更新的条款中已明确禁止第三方应用读取或中继本地 OAuth / Session Token；这类工具还会后台裸发高频轮询请求并与 CLI 抢钥匙串，查额度请只用官方 `/usage` 或网页后台。
 - **叠加去广告规则注意放行 KYC 探针**：如果本地代理客户端开启了通用去广告规则（如 `reject.yaml`），务必将 `withpersona.com`、`fpcdn.io`、`fptls.com`、`fpjs.io` 排在拦截规则之前走代理放行，避免触发 Persona 身份验证（KYC）时误杀反欺诈探针导致秒拒。
+</details>
+
+<details>
+<summary>8. 行为风控红线与遇 401 / 429 掉登录的安全恢复步骤</summary>
+
+- **遇 401 / 429 / 掉登录严禁连点 `/login`**：遇到刷新锁报错、Cloudflare 验证或被踢登出时，反复狂点重登极易直接撞上重放/接管风控。正确顺序为：**彻底关闭所有终端、VS Code 和桌面端 -> 执行 `claude update` 升级到 `v2.1.354` 及以上 -> 若目录存在残留 `.oauth_refresh.lock` 先手动删除 -> 仅重新登录 1 次**。
+- **控制同时并发数**：个人正常开发建议同时保持 **1-3 路并发**（不超过 5 路），避免一口气拉大量子代理（subagent）并发轰炸接口，触发类似多人共享或自动化脚本的异常并发拦截。
+- **避免 24 小时持续把额度打干**：正常个人偶尔用满 5 小时窗口额度不会直接封号，无需过度焦虑；但新号或刚切换环境时，应避免挂机连轴转把 5 小时和周额度反复顶满 100%（高度类似号池薅羊毛特征）。
 </details>
 
 # 文档与在线工具
