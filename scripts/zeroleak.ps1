@@ -78,13 +78,25 @@ if (-not $ok) {
 }
 Write-Host "[PASS] 1. 代理端口在线: $($u.Host):$($u.Port)" -ForegroundColor Green
 
-# Clear inherited NO_PROXY/no_proxy so Windows PowerShell 5.1 curl.exe strictly uses --proxy
-Remove-Item Env:NO_PROXY,Env:no_proxy -ErrorAction SilentlyContinue
+# Helper: clear inherited NO_PROXY/no_proxy only during curl.exe invocation, then restore
+function Invoke-CurlProxied([string[]]$CurlArgs) {
+    $hadUpper = Test-Path Env:NO_PROXY
+    $hadLower = Test-Path Env:no_proxy
+    $origUpper = $env:NO_PROXY
+    $origLower = $env:no_proxy
+    try {
+        Remove-Item Env:NO_PROXY,Env:no_proxy -ErrorAction SilentlyContinue
+        return (& curl.exe -q @CurlArgs)
+    } finally {
+        if ($hadUpper) { $env:NO_PROXY = $origUpper } else { Remove-Item Env:NO_PROXY -ErrorAction SilentlyContinue }
+        if ($hadLower) { $env:no_proxy = $origLower } else { Remove-Item Env:no_proxy -ErrorAction SilentlyContinue }
+    }
+}
 
 # 2. Exit IP Purity (ip-api.com + ipapi.is dual-DB cross-check) & Timezone
 $info = $null
 try {
-    $raw = curl.exe -q -sS --max-time 8 --proxy $curlProxy "http://ip-api.com/json/?fields=status,country,countryCode,city,timezone,offset,isp,hosting,proxy,query"
+    $raw = (Invoke-CurlProxied @("-sS", "--max-time", "8", "--proxy", $curlProxy, "http://ip-api.com/json/?fields=status,country,countryCode,city,timezone,offset,isp,hosting,proxy,query")) -join "`n"
     if ($raw -and $raw.Trim().StartsWith("{")) {
         $info = $raw | ConvertFrom-Json
     }
@@ -101,7 +113,7 @@ if (-not $info -or $info.status -ne "success") {
     $isRes = $isRes1
     $dbNote = "ip-api"
     try {
-        $raw2 = curl.exe -q -sS --max-time 6 --proxy $curlProxy "https://api.ipapi.is/?q=$($info.query)"
+        $raw2 = (Invoke-CurlProxied @("-sS", "--max-time", "6", "--proxy", $curlProxy, "https://api.ipapi.is/?q=$($info.query)")) -join "`n"
         if ($raw2 -and $raw2.Trim().StartsWith("{")) {
             $info2 = $raw2 | ConvertFrom-Json
             if ($null -ne $info2.is_datacenter -or $null -ne $info2.is_proxy -or $null -ne $info2.is_vpn) {
@@ -130,8 +142,8 @@ if (-not $info -or $info.status -ne "success") {
 Write-Host "[PASS] 5. WebRTC 防漏: 强制 disable_non_proxied_udp + 禁 QUIC" -ForegroundColor Green
 
 # 6. AI Reachability
-$cCode = curl.exe -q -sS -o NUL -w "%{http_code}" --max-time 6 --proxy $curlProxy "https://claude.ai/"
-$gCode = curl.exe -q -sS -o NUL -w "%{http_code}" --max-time 6 --proxy $curlProxy "https://chatgpt.com/"
+$cCode = (Invoke-CurlProxied @("-sS", "-o", "NUL", "-w", "%{http_code}", "--max-time", "6", "--proxy", $curlProxy, "https://claude.ai/")) -join ""
+$gCode = (Invoke-CurlProxied @("-sS", "-o", "NUL", "-w", "%{http_code}", "--max-time", "6", "--proxy", $curlProxy, "https://chatgpt.com/")) -join ""
 $cOk = $cCode -in @("200","301","302","403")
 $gOk = $gCode -in @("200","301","302","403")
 Write-Host "[$(if($cOk -and $gOk){'PASS'}else{'WARN'})] 6. AI 官网可达: Claude=$cCode | ChatGPT=$gCode" -ForegroundColor $(if($cOk -and $gOk){'Green'}else{'Yellow'})
@@ -140,7 +152,7 @@ if ($Mode -eq "check") { exit 0 }
 
 if ($Mode -eq "terminal") {
     $httpProxy = if ($Proxy -match '^socks5h?://') { $Proxy -replace '^socks5h?://', 'http://' } else { $Proxy }
-    curl.exe -q -sS --max-time 4 -o NUL --proxy $httpProxy "https://claude.ai/" 2>$null
+    $null = Invoke-CurlProxied @("-sS", "--max-time", "4", "-o", "NUL", "--proxy", $httpProxy, "https://claude.ai/") 2>$null
     if ($LASTEXITCODE -ne 0) {
         Write-Host "[FAIL] 当前端口不支持 HTTP 代理 ($httpProxy)。Claude Code 仅支持 HTTP 代理，请使用 v2rayN (10808) 或 Clash (7897) 混合端口。" -ForegroundColor Red
         exit 1

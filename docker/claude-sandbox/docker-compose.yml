@@ -1,3 +1,5 @@
+name: zeroleak-sandbox
+
 services:
   proxy-gate:
     hostname: desktop-pc
