@@ -84,12 +84,15 @@ if ($directCode -eq 28 -or $directCode -eq 7) {
 Write-Host ""
 
 Write-Host "  [3/5] 测试内置 DNS 断网锁（直查 127.0.0.11:53，必须被掐死）" -ForegroundColor Yellow
-$dnsOut = (docker compose exec -T proxy-gate dig +time=2 +tries=1 "@127.0.0.11" example.com +short 2>$null)
+$dnsOut = (docker compose exec -T proxy-gate dig +time=2 +tries=1 "@127.0.0.11" example.com +short 2>&1) -join "`n"
 $dnsCode = $LASTEXITCODE
-if ($dnsCode -ne 0 -or [string]::IsNullOrWhiteSpace($dnsOut)) {
+if ($dnsCode -eq 9 -or ($dnsCode -ne 0 -and $dnsOut -match 'timed out|no servers could be reached')) {
     Write-Host "  [通过] Docker 内置 DNS 已被 iptables 物理拦截 (0 域名泄露)" -ForegroundColor Green
-} else {
+} elseif ($dnsCode -eq 0 -and -not [string]::IsNullOrWhiteSpace($dnsOut)) {
     Write-Host "  [失败] 检测到内置 DNS 泄露响应: $dnsOut" -ForegroundColor Red
+    $allOk = $false
+} else {
+    Write-Host "  [失败] DNS 断网锁探测异常 (exit $dnsCode): $dnsOut" -ForegroundColor Red
     $allOk = $false
 }
 Write-Host ""
@@ -99,7 +102,10 @@ $ipInfoRaw = (docker compose exec -T proxy-gate curl -fsS --proxy http://127.0.0
 if ($ipInfoRaw) {
     try {
         $ipObj = $ipInfoRaw | ConvertFrom-Json
-        if ($ipObj.country -eq "CN") {
+        if ([string]::IsNullOrWhiteSpace($ipObj.ip) -or [string]::IsNullOrWhiteSpace($ipObj.country)) {
+            Write-Host "  [失败] 出口返回内容缺少 IP 或地区字段，请检查节点链接是否有效" -ForegroundColor Red
+            $allOk = $false
+        } elseif ($ipObj.country -eq "CN") {
             Write-Host "  [失败] 检测到出口落在中国大陆 ($($ipObj.ip) / $($ipObj.org))！模式 [2] 请切全局或改用模式 [1]" -ForegroundColor Red
             $allOk = $false
         } else {

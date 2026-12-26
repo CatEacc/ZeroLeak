@@ -73,12 +73,15 @@ fi
 echo ""
 
 echo "[3/5] 测试内置 DNS 断网锁（直查 127.0.0.11:53，必须被掐死）..."
-DNS_OUT=$(docker compose exec -T proxy-gate dig +time=2 +tries=1 @127.0.0.11 example.com +short 2>/dev/null)
+DNS_OUT=$(docker compose exec -T proxy-gate dig +time=2 +tries=1 @127.0.0.11 example.com +short 2>&1)
 DNS_CODE=$?
-if [[ "$DNS_CODE" -ne 0 || -z "$DNS_OUT" ]]; then
+if [[ "$DNS_CODE" -eq 9 ]] || [[ "$DNS_CODE" -ne 0 && "$DNS_OUT" =~ (timed\ out|no\ servers\ could\ be\ reached) ]]; then
     echo "  [通过] Docker 内置 DNS 已被 iptables 物理拦截 (0 域名泄露)"
-else
+elif [[ "$DNS_CODE" -eq 0 && -n "$DNS_OUT" ]]; then
     echo "  [失败] 检测到内置 DNS 泄露响应: ${DNS_OUT}"
+    ALL_OK=0
+else
+    echo "  [失败] DNS 断网锁探测异常 (exit ${DNS_CODE}): ${DNS_OUT}"
     ALL_OK=0
 fi
 echo ""

@@ -630,7 +630,7 @@ namespace ZeroLeak
             WriteProfiles(defaults);
         }
 
-        private static List<Profile> LoadProfiles()
+        private static List<Profile> LoadProfilesStrict()
         {
             lock (StoreLock)
             {
@@ -638,9 +638,10 @@ namespace ZeroLeak
                 try
                 {
                     List<Profile> list = Json.Deserialize<List<Profile>>(File.ReadAllText(_profilesPath, Encoding.UTF8));
-                    return list ?? new List<Profile>();
+                    if (list == null) throw new InvalidOperationException("profiles.json deserialized to null");
+                    return list;
                 }
-                catch
+                catch (Exception ex)
                 {
                     try
                     {
@@ -648,16 +649,22 @@ namespace ZeroLeak
                         if (!File.Exists(bak)) File.Copy(_profilesPath, bak, false);
                     }
                     catch { }
-                    return new List<Profile>();
+                    throw new InvalidOperationException("profiles.json 解析失败，已中止写入以防覆盖原数据: " + ex.Message, ex);
                 }
             }
+        }
+
+        private static List<Profile> LoadProfiles()
+        {
+            try { return LoadProfilesStrict(); }
+            catch { return new List<Profile>(); }
         }
 
         private static Profile UpdateProfileInspection(string id, string expectedProxy, InspectResult res)
         {
             lock (StoreLock)
             {
-                List<Profile> list = LoadProfiles();
+                List<Profile> list = LoadProfilesStrict();
                 for (int i = 0; i < list.Count; i++)
                 {
                     if (list[i].id == id)
@@ -702,7 +709,7 @@ namespace ZeroLeak
         {
             lock (StoreLock)
             {
-                List<Profile> list = LoadProfiles();
+                List<Profile> list = LoadProfilesStrict();
                 bool found = false;
                 for (int i = 0; i < list.Count; i++)
                 {
@@ -723,7 +730,7 @@ namespace ZeroLeak
         {
             lock (StoreLock)
             {
-                List<Profile> list = LoadProfiles();
+                List<Profile> list = LoadProfilesStrict();
                 list.RemoveAll(delegate(Profile item) { return item.id == id; });
                 File.WriteAllText(_profilesPath, Json.Serialize(list), Encoding.UTF8);
                 return list;

@@ -252,14 +252,28 @@ while ($true) {
                 $targetDir = $SandboxDir
             }
             Push-Location $targetDir
+            $updateOk = $true
             if (Test-Path (Join-Path $targetDir "desktop\Dockerfile")) {
                 Write-Host "  正在拉取最新底座并重建全能桌面镜像..." -ForegroundColor Cyan
                 docker compose build --pull claude-box
+                if ($LASTEXITCODE -ne 0) {
+                    Write-Host "  [失败] 全能桌面镜像构建失败 (exit $LASTEXITCODE)，已中止重建。" -ForegroundColor Red
+                    $updateOk = $false
+                }
             } else {
                 Write-Host "  正在拉取最新 Chromium 浏览器内核..." -ForegroundColor Cyan
                 docker compose pull claude-box
+                if ($LASTEXITCODE -ne 0) {
+                    Write-Host "  [失败] Chromium 镜像拉取失败 (exit $LASTEXITCODE)，已中止重建。" -ForegroundColor Red
+                    $updateOk = $false
+                }
             }
-            docker compose up -d --force-recreate
+            if ($updateOk) {
+                docker compose up -d --force-recreate
+                if ($LASTEXITCODE -ne 0) {
+                    Write-Host "  [失败] 容器重建启动失败 (exit $LASTEXITCODE)。" -ForegroundColor Red
+                }
+            }
             Pop-Location
             Read-Host "  按回车返回菜单"
         }
