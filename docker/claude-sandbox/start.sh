@@ -129,6 +129,7 @@ SANDBOX_UI_PORT=${UI_PORT}
 SANDBOX_TZ=${SB_TZ}
 EOF
 )
+chmod 600 .env 2>/dev/null || true
 
 COMPOSE_ARGS=()
 if [[ "$IS_DESKTOP" -eq 1 && -f "docker-compose.desktop.yml" ]]; then
