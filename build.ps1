@@ -14,7 +14,9 @@ if (Get-Command node -ErrorAction SilentlyContinue) {
         $tmpJs = Join-Path $dist "_check_ui.js"
         [IO.File]::WriteAllText($tmpJs, $Matches[1], (New-Object Text.UTF8Encoding($false)))
         & node --check $tmpJs
+        $nodeRc = $LASTEXITCODE
         Remove-Item $tmpJs -Force
+        if ($nodeRc -ne 0) { throw "UI JavaScript syntax check failed with exit code $nodeRc" }
         Write-Host "[OK] UI JavaScript syntax check passed (node --check)" -ForegroundColor Green
     }
 }

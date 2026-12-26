@@ -787,7 +787,11 @@ html, body {
     var nodes = listEl.querySelectorAll('.profile-item');
     for (var j = 0; j < nodes.length; j++) {
       nodes[j].addEventListener('click', function () {
-        state.activeId = this.getAttribute('data-id');
+        var nextId = this.getAttribute('data-id');
+        if (state.activeId !== nextId) {
+          state.activeId = nextId;
+          $('checksGrid').innerHTML = '';
+        }
         renderProfiles();
         renderActiveHeader();
       });
@@ -914,17 +918,20 @@ html, body {
   $('btnInspect').addEventListener('click', function () {
     var p = getActive();
     if (!p || state.busy) return;
+    var targetId = p.id;
     state.busy = true;
     $('btnInspect').disabled = true;
     $('btnInspect').textContent = '正在 6 项探测...';
-    api('POST', '/api/inspect', { id: p.id }).then(function (d) {
+    api('POST', '/api/inspect', { id: targetId }).then(function (d) {
       state.busy = false;
       $('btnInspect').disabled = false;
       $('btnInspect').textContent = '6 项一键体检';
       if (!d.ok) { showToast(d.error || '体检失败'); return; }
-      renderChecks(d.result.items || [], d.result.timezone || '');
       for (var i = 0; i < state.profiles.length; i++) {
         if (state.profiles[i].id === d.profile.id) state.profiles[i] = d.profile;
+      }
+      if (state.activeId === targetId) {
+        renderChecks(d.result.items || [], d.result.timezone || '');
       }
       renderProfiles();
       var verdict = d.result.overall === 'pass' ? '体检全部通过，可放心启动' : (d.result.overall === 'warn' ? '体检存在提醒项，请核对 IP 纯净度' : '体检未通过，已建议暂停登录');

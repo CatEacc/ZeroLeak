@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import ipaddress, json, socket, sys, urllib.parse
+import ipaddress, json, os, socket, sys, urllib.parse
 
 def resolve_ipv4(host: str, port: int) -> str:
     try:
@@ -115,6 +115,7 @@ def main():
 
     with open("/tmp/xray.json", "w", encoding="utf-8") as f:
         json.dump(cfg, f, indent=2)
+    os.chmod("/tmp/xray.json", 0o600)
     print(f"{host} {resolved_ip} {port}")
 
 if __name__ == "__main__":

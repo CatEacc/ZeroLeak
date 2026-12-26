@@ -93,7 +93,7 @@ fi
 echo "[PASS] 1. Proxy port online: ${P_HOST}:${P_PORT}"
 
 # 2-4. Exit IP Purity (ip-api.com + ipapi.is dual-DB cross-check), Timezone, Language
-RAW=$(curl -sS --max-time 8 --proxy "$CURL_PROXY" "http://ip-api.com/json/?fields=status,country,countryCode,city,timezone,isp,hosting,proxy,query" || true)
+RAW=$(NO_PROXY="" no_proxy="" curl -q -sS --max-time 8 --noproxy "" --proxy "$CURL_PROXY" "http://ip-api.com/json/?fields=status,country,countryCode,city,timezone,isp,hosting,proxy,query" || true)
 IP_OK=0
 EXIT_IP=""
 EXIT_LINE="[WARN] 2. IP purity lookup failed"
@@ -121,7 +121,7 @@ PY
 fi
 
 if [[ "$IP_OK" -eq 1 && -n "$EXIT_IP" ]]; then
-  RAW2=$(curl -sS --max-time 6 --proxy "$CURL_PROXY" "https://api.ipapi.is/?q=${EXIT_IP}" || true)
+  RAW2=$(NO_PROXY="" no_proxy="" curl -q -sS --max-time 6 --noproxy "" --proxy "$CURL_PROXY" "https://api.ipapi.is/?q=${EXIT_IP}" || true)
   eval "$(RAW_JSON="$RAW" RAW2_JSON="$RAW2" python3 - <<'PY'
 import os, json, shlex
 d1 = json.loads(os.environ["RAW_JSON"])
@@ -159,8 +159,8 @@ fi
 echo "[PASS] 5. WebRTC leak guard: disable_non_proxied_udp + disable QUIC"
 
 # 6. AI Reachability
-C_CODE=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 6 --proxy "$CURL_PROXY" "https://claude.ai/" || echo "000")
-G_CODE=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 6 --proxy "$CURL_PROXY" "https://chatgpt.com/" || echo "000")
+C_CODE=$(NO_PROXY="" no_proxy="" curl -q -sS -o /dev/null -w "%{http_code}" --max-time 6 --noproxy "" --proxy "$CURL_PROXY" "https://claude.ai/" || echo "000")
+G_CODE=$(NO_PROXY="" no_proxy="" curl -q -sS -o /dev/null -w "%{http_code}" --max-time 6 --noproxy "" --proxy "$CURL_PROXY" "https://chatgpt.com/" || echo "000")
 echo "[INFO] 6. AI Reachability: Claude=${C_CODE} | ChatGPT=${G_CODE}"
 
 if [[ "$MODE" == "check" ]]; then
@@ -172,7 +172,7 @@ if [[ "$MODE" == "terminal" ]]; then
   if [[ "$HTTP_PROXY_URL" =~ ^socks5h?:// ]]; then
     HTTP_PROXY_URL="http://${HTTP_PROXY_URL#*://}"
   fi
-  if ! curl -sS --max-time 4 -o /dev/null --proxy "$HTTP_PROXY_URL" "https://claude.ai/" 2>/dev/null; then
+  if ! NO_PROXY="" no_proxy="" curl -q -sS --max-time 4 -o /dev/null --noproxy "" --proxy "$HTTP_PROXY_URL" "https://claude.ai/" 2>/dev/null; then
     echo "[ERR] HTTP proxy probe failed on ${HTTP_PROXY_URL}. Claude Code requires an HTTP proxy (v2rayN 10808 / Clash 7897 mixed ports support HTTP)."
     exit 1
   fi

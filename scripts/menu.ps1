@@ -1,4 +1,4 @@
-# ZeroLeak Windows 一键总控菜单 (CatEacc)
+﻿# ZeroLeak Windows 一键总控菜单 (CatEacc)
 # Usage: irm https://raw.githubusercontent.com/CatEacc/ZeroLeak/main/install.ps1 | iex
 
 $ErrorActionPreference = "Stop"
@@ -9,7 +9,9 @@ $Version = "v1.1.0"
 $RawBase = "https://raw.githubusercontent.com/CatEacc/ZeroLeak/main"
 $SandboxDir = Join-Path $HOME "ZeroLeak\claude-sandbox"
 $DesktopDir = Join-Path $HOME "ZeroLeak\claude-desktop"
-$ExeDesktop = Join-Path $HOME "Desktop\ZeroLeak.exe"
+$DesktopPath = [Environment]::GetFolderPath('Desktop')
+if ([string]::IsNullOrWhiteSpace($DesktopPath)) { $DesktopPath = Join-Path $HOME "Desktop" }
+$ExeDesktop = Join-Path $DesktopPath "ZeroLeak.exe"
 
 function Show-CatEaccMenuBanner {
     $e = [char]27
