@@ -110,14 +110,24 @@ EOF
 # Clean stale Chrome/Chromium SingletonLock after container recreate
 rm -f /config/.config/google-chrome/Singleton* /config/.config/chromium/Singleton*
 
-chmod 755 /config/Desktop/*.desktop
-chown -R abc:abc /config/Desktop /config/workspace
+ZEROLEAK_DESKTOPS=(
+  "/config/Desktop/Chrome-Check.desktop"
+  "/config/Desktop/Claude-Desktop.desktop"
+  "/config/Desktop/Claude-Code.desktop"
+  "/config/Desktop/Update-Claude.desktop"
+)
+chmod 755 "${ZEROLEAK_DESKTOPS[@]}"
+chown -R abc:abc /config/Desktop
 
-# Autostart helper: once XFCE session + gvfs are up, mark all Desktop launchers trusted
+# Autostart helper: once XFCE session + gvfs are up, trust only ZeroLeak's own launchers
 cat > /usr/local/bin/zeroleak-trust-desktop <<'EOF'
 #!/usr/bin/env bash
 sleep 2
-for f in /config/Desktop/*.desktop; do
+for f in \
+  /config/Desktop/Chrome-Check.desktop \
+  /config/Desktop/Claude-Desktop.desktop \
+  /config/Desktop/Claude-Code.desktop \
+  /config/Desktop/Update-Claude.desktop; do
   [ -f "$f" ] || continue
   cs="$(sha256sum "$f" | awk '{print $1}')"
   gio set -t string "$f" metadata::xfce-exe-checksum "$cs" 2>/dev/null || true

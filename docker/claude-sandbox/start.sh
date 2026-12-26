@@ -119,23 +119,34 @@ read -rp "请输入隔离容器锁定时区 (回车默认 America/Los_Angeles): 
 SB_TZ="${SB_TZ:-America/Los_Angeles}"
 
 SAFE_URI="${V_URI//\'/}"
-cat > .env <<EOF
+(
+    umask 077
+    cat > .env <<EOF
 VLESS_URI='${SAFE_URI}'
 PROXY_HOST=host.docker.internal
 PROXY_PORT=${P_PORT}
 SANDBOX_UI_PORT=${UI_PORT}
 SANDBOX_TZ=${SB_TZ}
 EOF
+)
+
+COMPOSE_ARGS=()
+if [[ "$IS_DESKTOP" -eq 1 && -f "docker-compose.desktop.yml" ]]; then
+    COMPOSE_ARGS=(-f docker-compose.desktop.yml)
+fi
+
+# Prevent inherited shell variables from overriding .env
+unset VLESS_URI PROXY_HOST PROXY_PORT SANDBOX_UI_PORT SANDBOX_TZ
 
 if [[ "$UPDATE_BROWSER" -eq 1 ]]; then
     if [[ "$IS_DESKTOP" -eq 1 ]]; then
         echo "[0/2] 正在拉取最新底座并重建全能桌面镜像 (claude-box)..."
-        if ! docker compose build --pull claude-box; then
+        if ! docker compose "${COMPOSE_ARGS[@]}" build --pull claude-box; then
             echo "[提示] 重建失败，继续使用本地镜像启动..."
         fi
     else
         echo "[0/2] 正在拉取最新浏览器内核镜像 (claude-box)..."
-        if ! docker compose pull claude-box; then
+        if ! docker compose "${COMPOSE_ARGS[@]}" pull claude-box; then
             echo "[提示] 镜像拉取失败，继续使用本地镜像启动..."
         fi
     fi
@@ -145,9 +156,9 @@ if [[ "$IS_DESKTOP" -eq 1 ]]; then
     echo "[提示] 模式 C（全能桌面）首次构建约需 5~7 分钟（镜像约 5~6 GB，建议 16 GB+ 内存），后续启动秒开。"
 fi
 echo "[1/2] 正在启动双容器零泄露沙箱..."
-if ! docker compose up -d --build --force-recreate; then
+if ! docker compose "${COMPOSE_ARGS[@]}" up -d --build --force-recreate; then
     echo "[ERROR] 启动失败，最近 20 行守门员容器日志："
-    docker compose logs --tail 20 proxy-gate 2>/dev/null || true
+    docker compose "${COMPOSE_ARGS[@]}" logs --tail 20 proxy-gate 2>/dev/null || true
     exit 1
 fi
 echo "[2/2] 启动完成！请在浏览器打开: http://127.0.0.1:${UI_PORT}"

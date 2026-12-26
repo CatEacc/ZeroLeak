@@ -144,13 +144,17 @@ while true; do
             ;;
         4)
             target_dir="$(select_deployed_dir)"
-            [[ -f "${target_dir}/verify.sh" ]] || sync_docker_files "$target_dir" browser
+            _sync_mode="browser"
+            [[ "$target_dir" == "$DESKTOP_DIR" || -f "${target_dir}/desktop/Dockerfile" ]] && _sync_mode="desktop"
+            [[ -f "${target_dir}/verify.sh" ]] || sync_docker_files "$target_dir" "$_sync_mode"
             bash "${target_dir}/verify.sh" || true
             read -r -p "  按回车返回菜单..." _
             ;;
         5)
             target_dir="$(select_deployed_dir)"
-            [[ -f "${target_dir}/start.sh" ]] || sync_docker_files "$target_dir" browser
+            _sync_mode="browser"
+            [[ "$target_dir" == "$DESKTOP_DIR" || -f "${target_dir}/desktop/Dockerfile" ]] && _sync_mode="desktop"
+            [[ -f "${target_dir}/start.sh" ]] || sync_docker_files "$target_dir" "$_sync_mode"
             bash "${target_dir}/start.sh" --update || true
             read -r -p "  按回车返回菜单..." _
             ;;

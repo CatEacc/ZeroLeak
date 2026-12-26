@@ -466,9 +466,12 @@ namespace ZeroLeak
                     if (!SafeProxyRe.IsMatch(p.proxy)) { WriteJson(resp, 400, new { ok = false, error = "代理格式需为 http:// 或 socks5://host:port" }); return; }
                     if (string.IsNullOrEmpty(p.browser)) p.browser = "auto";
 
-                    // Preserve server-side inspection fields on edit; never trust client-supplied last* fields
+                    // Preserve server-side inspection fields only if proxy & browser are unchanged
                     Profile existing = FindProfile(p.id);
-                    if (existing != null)
+                    bool sameTarget = existing != null
+                        && string.Equals(existing.proxy ?? "", p.proxy ?? "", StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(existing.browser ?? "auto", p.browser ?? "auto", StringComparison.OrdinalIgnoreCase);
+                    if (sameTarget)
                     {
                         p.lastIp = existing.lastIp;
                         p.lastIsp = existing.lastIsp;
@@ -505,16 +508,10 @@ namespace ZeroLeak
                     string id = payload != null && payload.ContainsKey("id") ? Convert.ToString(payload["id"]) : "";
                     Profile p = FindProfile(id);
                     if (p == null) { WriteJson(resp, 404, new { ok = false, error = "Profile not found" }); return; }
+                    string snapProxy = p.proxy;
                     InspectResult res = RunSixPointInspection(p);
-                    p.lastIp = res.exitIp;
-                    p.lastIsp = res.isp;
-                    p.lastCountry = res.country;
-                    p.lastTimezone = res.timezone;
-                    p.lastLang = res.lang;
-                    p.lastStatus = res.overall;
-                    p.lastChecked = res.checkedAt;
-                    SaveProfile(p);
-                    WriteJson(resp, 200, new { ok = true, result = res, profile = p });
+                    Profile updated = UpdateProfileInspection(id, snapProxy, res);
+                    WriteJson(resp, 200, new { ok = true, result = res, profile = updated ?? p });
                     return;
                 }
 
@@ -643,7 +640,42 @@ namespace ZeroLeak
                     List<Profile> list = Json.Deserialize<List<Profile>>(File.ReadAllText(_profilesPath, Encoding.UTF8));
                     return list ?? new List<Profile>();
                 }
-                catch { return new List<Profile>(); }
+                catch
+                {
+                    try
+                    {
+                        string bak = _profilesPath + ".corrupt." + DateTime.Now.ToString("yyyyMMddHHmmss") + ".bak";
+                        if (!File.Exists(bak)) File.Copy(_profilesPath, bak, false);
+                    }
+                    catch { }
+                    return new List<Profile>();
+                }
+            }
+        }
+
+        private static Profile UpdateProfileInspection(string id, string expectedProxy, InspectResult res)
+        {
+            lock (StoreLock)
+            {
+                List<Profile> list = LoadProfiles();
+                for (int i = 0; i < list.Count; i++)
+                {
+                    if (list[i].id == id)
+                    {
+                        if (!string.Equals(list[i].proxy ?? "", expectedProxy ?? "", StringComparison.OrdinalIgnoreCase))
+                            return list[i];
+                        list[i].lastIp = res.exitIp;
+                        list[i].lastIsp = res.isp;
+                        list[i].lastCountry = res.country;
+                        list[i].lastTimezone = res.timezone;
+                        list[i].lastLang = res.lang;
+                        list[i].lastStatus = res.overall;
+                        list[i].lastChecked = res.checkedAt;
+                        File.WriteAllText(_profilesPath, Json.Serialize(list), Encoding.UTF8);
+                        return list[i];
+                    }
+                }
+                return null;
             }
         }
 
@@ -748,10 +780,12 @@ namespace ZeroLeak
             string sysCurl = Path.Combine(Environment.SystemDirectory, "curl.exe");
             ProcessStartInfo psi = new ProcessStartInfo();
             psi.FileName = File.Exists(sysCurl) ? sysCurl : "curl.exe";
-            psi.Arguments = string.Format("-sS {0} --max-time {1} --proxy \"{2}\" \"{3}\"",
+            psi.Arguments = string.Format("-q -sS {0} --max-time {1} --noproxy \"\" --proxy \"{2}\" \"{3}\"",
                 headOnly ? "-o NUL -w \"%{http_code}\"" : "",
                 timeoutSec, curlProxy, targetUrl);
             psi.UseShellExecute = false;
+            psi.EnvironmentVariables["NO_PROXY"] = "";
+            psi.EnvironmentVariables["no_proxy"] = "";
             psi.RedirectStandardOutput = true;
             psi.RedirectStandardError = true;
             psi.CreateNoWindow = true;

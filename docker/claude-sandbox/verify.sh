@@ -87,7 +87,7 @@ echo "[4/5] 检测沙箱出口 IP 与运营商..."
 IPINFO_JSON=$(docker compose exec -T proxy-gate curl -fsS --proxy http://127.0.0.1:10809 --max-time 10 https://ipinfo.io/json 2>/dev/null || true)
 if [[ -n "$IPINFO_JSON" ]]; then
     IP_COUNTRY=$(printf '%s' "$IPINFO_JSON" | docker compose exec -T proxy-gate python3 -c 'import sys,json; d=json.load(sys.stdin); print(d.get("country",""))' 2>/dev/null || true)
-    IP_SUMMARY=$(printf '%s' "$IPINFO_JSON" | docker compose exec -T proxy-gate python3 -c 'import sys,json; d=json.load(sys.stdin); print(f"{d.get(\"ip\",\"\")} | 地区：{d.get(\"country\",\"\")} | 运营商：{d.get(\"org\",\"\")}")' 2>/dev/null || true)
+    IP_SUMMARY=$(printf '%s' "$IPINFO_JSON" | docker compose exec -T proxy-gate python3 -c 'import sys,json; d=json.load(sys.stdin); print("{} | 地区：{} | 运营商：{}".format(d.get("ip",""), d.get("country",""), d.get("org","")))' 2>/dev/null || true)
     if [[ "$IP_COUNTRY" == "CN" ]]; then
         echo "  [失败] 检测到出口落在中国大陆 (${IP_SUMMARY})！模式 [2] 请切全局或改用模式 [1]"
         ALL_OK=0

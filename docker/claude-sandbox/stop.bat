@@ -25,5 +25,10 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
 
 Write-Host "正在停止双容器零泄露沙箱（登录缓存保留在 Docker 持久化数据卷中）..." -ForegroundColor Cyan
 docker compose down
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "[失败] 停止沙箱失败 (exit $LASTEXITCODE)，请确认 Docker Desktop 处于运行状态。" -ForegroundColor Red
+    Read-Host "按回车键退出"
+    exit $LASTEXITCODE
+}
 Write-Host "已停止。" -ForegroundColor Green
 Read-Host "按回车键退出"

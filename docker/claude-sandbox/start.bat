@@ -272,16 +272,24 @@ if (-not $reuseEnv) {
     [System.IO.File]::WriteAllText($envPath, $envContent + "`n", $utf8NoBom)
 }
 
+$composeArgs = @()
+if ($isDesktop -and (Test-Path (Join-Path $workDir "docker-compose.desktop.yml"))) {
+    $composeArgs = @("-f", "docker-compose.desktop.yml")
+}
+foreach ($vName in @("VLESS_URI", "PROXY_HOST", "PROXY_PORT", "SANDBOX_UI_PORT", "SANDBOX_TZ")) {
+    Remove-Item "Env:$vName" -ErrorAction SilentlyContinue
+}
+
 if ($updateBrowser) {
     if ($isDesktop) {
         Write-Host "[0/2] 正在拉取最新底座并重建全能桌面镜像 (claude-box)..." -ForegroundColor Cyan
-        docker compose build --pull claude-box
+        docker compose @composeArgs build --pull claude-box
         if ($LASTEXITCODE -ne 0) {
             Write-Host "[提示] 重建失败（可能未配置 Docker 代理），继续使用本地镜像启动..." -ForegroundColor Yellow
         }
     } else {
         Write-Host "[0/2] 正在拉取最新浏览器内核镜像 (claude-box)..." -ForegroundColor Cyan
-        docker compose pull claude-box
+        docker compose @composeArgs pull claude-box
         if ($LASTEXITCODE -ne 0) {
             Write-Host "[提示] 镜像拉取失败（可能未配置 Docker 代理），继续使用本地镜像启动..." -ForegroundColor Yellow
         }
@@ -293,11 +301,11 @@ if ($isDesktop) {
     Write-Host "[提示] 模式 C（全能桌面）首次构建约需 5~7 分钟（镜像约 5~6 GB，建议 16 GB+ 内存），后续启动秒开。" -ForegroundColor Yellow
 }
 Write-Host "[1/2] 正在构建并启动双容器零泄露沙箱..." -ForegroundColor Cyan
-docker compose up -d --build --force-recreate
+docker compose @composeArgs up -d --build --force-recreate
 if ($LASTEXITCODE -ne 0) {
     Write-Host ""
     Write-Host "[启动失败] 最近 20 行守门员容器日志：" -ForegroundColor Red
-    docker compose logs --tail 20 proxy-gate 2>$null
+    docker compose @composeArgs logs --tail 20 proxy-gate 2>$null
     Write-Host ""
     Write-Host "请检查上方报错信息，或确认 Docker Desktop 处于运行状态。" -ForegroundColor Yellow
     Read-Host "按回车键退出"
