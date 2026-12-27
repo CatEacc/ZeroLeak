@@ -10,5 +10,7 @@
   "SyncTypesListDisabled": [
     "preferences"
   ],
-  "WebRtcIPHandling": "disable_non_proxied_udp"
+  "WebRtcIPHandling": "disable_non_proxied_udp",
+  "QuicAllowed": false,
+  "BuiltInDnsClientEnabled": false
 }
