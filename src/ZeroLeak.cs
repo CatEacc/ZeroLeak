@@ -519,7 +519,7 @@ namespace ZeroLeak
                 {
                     Dictionary<string, object> payload = Json.Deserialize<Dictionary<string, object>>(ReadBody(req));
                     string id = payload != null && payload.ContainsKey("id") ? Convert.ToString(payload["id"]) : "";
-                    string targetUrl = payload != null && payload.ContainsKey("url") ? Convert.ToString(payload["url"]) : "https://claude.ai";
+                    string targetUrl = payload != null && payload.ContainsKey("url") ? Convert.ToString(payload["url"]) : "https://cateacc.github.io/check.html";
                     Profile p = FindProfile(id);
                     if (p == null) { WriteJson(resp, 404, new { ok = false, error = "Profile not found" }); return; }
                     string err = LaunchIsolatedBrowser(p, targetUrl);
@@ -1065,9 +1065,13 @@ namespace ZeroLeak
             Directory.CreateDirectory(profileDir);
 
             string lang = (!string.IsNullOrEmpty(p.lastLang) && SafeLangRe.IsMatch(p.lastLang)) ? p.lastLang : "en-US";
-            string url = "https://claude.ai";
+            string url = "https://cateacc.github.io/check.html";
             Uri parsedUrl;
-            if (!string.IsNullOrEmpty(targetUrl)
+            if (string.Equals(targetUrl, "about:blank", StringComparison.OrdinalIgnoreCase))
+            {
+                url = "about:blank";
+            }
+            else if (!string.IsNullOrEmpty(targetUrl)
                 && !Regex.IsMatch(targetUrl, "[\"'\\s]")
                 && Uri.TryCreate(targetUrl, UriKind.Absolute, out parsedUrl)
                 && (parsedUrl.Scheme == Uri.UriSchemeHttp || parsedUrl.Scheme == Uri.UriSchemeHttps))
