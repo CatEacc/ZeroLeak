@@ -70,6 +70,7 @@ BANNER
     printf "  %s[5]%s %s升级 Docker 隔离内核 / 重建桌面镜像%s %s· --update%s\n" "$c_green" "$R" "$c_white" "$R" "$c_orange" "$R"
     printf "  %s[6]%s %s停止 Docker 沙箱%s %s· 释放内存并保留登录 Cookie%s\n" "$c_green" "$R" "$c_white" "$R" "$c_dim" "$R"
     printf "  %s[7]%s %s一键多开第 2 套 Docker 沙箱%s %s· 独立文件夹与端口不串号%s\n" "$c_green" "$R" "$c_white" "$R" "$c_sky" "$R"
+    printf "  %s[8]%s %s封号重生：清空 Docker 浏览器登录卷%s %s· 清除 __Host-ant_trusted_device 防连坐（保留 workspace）%s\n" "$c_green" "$R" "$c_white" "$R" "$c_orange" "$R"
     printf "  %s[0] 退出%s\n\n" "$c_dim" "$R"
 }
 
@@ -117,7 +118,7 @@ select_deployed_dir() {
 
 while true; do
     print_banner
-    read -r -p "  请选择功能 [0-7]: " choice || break
+    read -r -p "  请选择功能 [0-8]: " choice || break
     case "$choice" in
         1)
             mkdir -p "$BASE_DIR"
@@ -176,11 +177,30 @@ while true; do
             bash "${new_dir}/start.sh" || true
             read -r -p "  按回车返回菜单..." _
             ;;
+        8)
+            target_dir="$(select_deployed_dir)"
+            if [[ -f "${target_dir}/docker-compose.yml" ]]; then
+                echo "  [提示] 将清除 ${target_dir} 的 Docker 浏览器登录卷（含 Cookie / __Host-ant_trusted_device / 缓存），本地 workspace 代码目录完全保留。"
+                read -r -p "  确认清空请输 YES 回车（其他键取消）: " confirm
+                if [[ "$confirm" == "YES" ]]; then
+                    if (cd "$target_dir" && unset COMPOSE_PROJECT_NAME VLESS_URI PROXY_HOST PROXY_PORT SANDBOX_UI_PORT SANDBOX_TZ && docker compose down -v); then
+                        echo "  [完成] 浏览器登录卷已彻底清空，下次启动即为全新零留痕环境。"
+                    else
+                        echo "  [失败] 清空失败，请确认 Docker 正在运行。"
+                    fi
+                else
+                    echo "  已取消操作。"
+                fi
+            else
+                echo "  未检测到已部署的 Docker 沙箱目录 (${target_dir})。"
+            fi
+            read -r -p "  按回车返回菜单..." _
+            ;;
         0)
             break
             ;;
         *)
-            echo "  无效选项，请输入 0-7。"
+            echo "  无效选项，请输入 0-8。"
             sleep 1
             ;;
     esac

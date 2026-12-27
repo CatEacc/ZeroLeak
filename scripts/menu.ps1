@@ -73,6 +73,7 @@ function Show-CatEaccMenuBanner {
     Write-Host "  ${cGreen}[6]$rs ${cWhite}停止 Docker 沙箱$rs ${cDim}· 释放内存并保留登录 Cookie$rs"
     Write-Host "  ${cGreen}[7]$rs ${cWhite}一键多开第 2 套 Docker 沙箱$rs ${cSky}· 独立文件夹与端口不串号$rs"
     Write-Host "  ${cGreen}[8]$rs ${cWhite}一键同步 / 恢复 Windows 系统时区$rs ${cSky}· 美西/美东/台湾/日本/北京时间$rs"
+    Write-Host "  ${cGreen}[9]$rs ${cWhite}封号重生：清空 Docker 浏览器登录卷$rs ${cOrange}· 清除 __Host-ant_trusted_device 防连坐（保留 workspace 代码）$rs"
     Write-Host "  ${cDim}[0] 退出$rs"
     Write-Host ""
 }
@@ -209,7 +210,7 @@ function Invoke-TimeZoneMenu {
 
 while ($true) {
     Show-CatEaccMenuBanner
-    $choice = (Read-Host "  请选择功能 [0-8]").Trim()
+    $choice = (Read-Host "  请选择功能 [0-9]").Trim()
     switch ($choice) {
         "1" {
             Write-Host ""
@@ -300,11 +301,38 @@ while ($true) {
             Invoke-TimeZoneMenu
             Read-Host "  按回车返回菜单"
         }
+        "9" {
+            Write-Host ""
+            $targetDir = Select-DeployedDockerDir
+            if (-not (Test-Path (Join-Path $targetDir "docker-compose.yml"))) {
+                Write-Host "  未检测到已部署的 Docker 沙箱目录 ($targetDir)。" -ForegroundColor Yellow
+                Read-Host "  按回车返回菜单"
+                continue
+            }
+            Write-Host "  [提示] 将清除 $targetDir 的 Docker 浏览器登录卷（含 Cookie / __Host-ant_trusted_device / 缓存），本地 workspace 代码目录完全保留。" -ForegroundColor Yellow
+            $confirm = (Read-Host "  确认清空请输 YES 回车（其他键取消）").Trim()
+            if ($confirm -eq "YES") {
+                Push-Location $targetDir
+                foreach ($vName in @("COMPOSE_PROJECT_NAME", "VLESS_URI", "PROXY_HOST", "PROXY_PORT", "SANDBOX_UI_PORT", "SANDBOX_TZ")) {
+                    Remove-Item "Env:$vName" -ErrorAction SilentlyContinue
+                }
+                docker compose down -v
+                if ($LASTEXITCODE -eq 0) {
+                    Write-Host "  [完成] 浏览器登录卷已彻底清空，下次启动即为全新零留痕环境。" -ForegroundColor Green
+                } else {
+                    Write-Host "  [失败] 清空失败 (exit $LASTEXITCODE)，请确认 Docker Desktop 正在运行。" -ForegroundColor Red
+                }
+                Pop-Location
+            } else {
+                Write-Host "  已取消操作。" -ForegroundColor Gray
+            }
+            Read-Host "  按回车返回菜单"
+        }
         "0" {
             break
         }
         default {
-            Write-Host "  无效选项，请输入 0-8。" -ForegroundColor Yellow
+            Write-Host "  无效选项，请输入 0-9。" -ForegroundColor Yellow
             Start-Sleep -Seconds 1
         }
     }
