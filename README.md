@@ -54,11 +54,14 @@ npx skills add CatEacc/ZeroLeak
 
 # 模式怎么选（三档按需选择）
 
+> **重要提示：防封优先用网页版，慎用官方 Claude Desktop 桌面客户端**
+> 社区逆向实测已披露，官方 Claude Desktop（Windows / macOS）内置设备检查模块（`umber-finch`），会采集 `MachineGuid`、TPM 公钥、主板/BIOS、本地监听端口、Clash / sing-box 代理特征、RDP 远程会话以及虚拟机/沙箱特征。浏览器受限于沙箱无法读取这些底层信息，因此**日常防封首选模式 A（原生浏览器跑 `claude.ai` 网页版）**；零容忍代理闪断选 **模式 B**；**模式 C** 建议主要用于物理断网锁隔离运行 `Claude Code CLI` 与 Linux 浏览器。
+
 | 模式 | 适合谁 | 核心防封机制 | 资源占用 / 建议配置 |
 | :--- | :--- | :--- | :--- |
-| **模式 A · 轻量 EXE** | 日常多号、不想装 Docker | 约 108KB 单文件 · 独立 Chrome Profile + 6 项体检 + `claude.ai` 实见出口比对 + 一键同步时区 | 极轻，免 Docker，任意配置即用 |
-| **模式 B · Docker 浏览器** | Claude Max / 高价值主力号（网页版） | 端口 3000 · 内置 Xray + `iptables OUTPUT DROP` 物理断网锁（封死内置 DNS `127.0.0.11`） | 镜像约 1 GB，内存几百 MB 至 1 GB |
-| **模式 C · 独立 Linux 桌面** | 既要物理断网锁，又要跑桌面端与 CLI | 端口 3001 · 复用物理断网锁 + XFCE + 官方 Chrome + 官方 Claude Desktop + Claude Code | 镜像约 5-6 GB，**建议 16 GB+ 内存** |
+| **模式 A · 轻量 EXE（主力首选）** | 日常主力与多号、不想装 Docker | 约 108KB 单文件 · 原生 Chrome 独立 Profile（绕开桌面端硬件/代理扫盘）+ 6 项体检 + `claude.ai` 实见出口比对 + 一键同步时区 | 极轻，免 Docker，任意配置即用 |
+| **模式 B · Docker 浏览器** | Claude Max / 零容忍闪断漏 IP（网页版） | 端口 3000 · 内置 Xray + `iptables OUTPUT DROP` 物理断网锁（封死内置 DNS `127.0.0.11`） | 镜像约 1 GB，内存几百 MB 至 1 GB |
+| **模式 C · 独立 Linux 桌面** | 需要物理断网锁隔离跑 `Claude Code CLI` | 端口 3001 · 复用物理断网锁 + XFCE + 官方 Chrome + `Claude Code`（另附可选桌面端，高价值号优先走网页版或 CLI） | 镜像约 5-6 GB，**建议 16 GB+ 内存** |
 
 > 还没买 VPS？自建机房推荐（含 AFF 官网同价）：[搬瓦工 BandwagonHost（优惠码 BWHCGLUKKB 立减 6.77%）](https://bandwagonhost.com/aff.php?aff=86554) · [DMIT 美西 / 亚太三网优化](https://www.dmit.io/aff.php?aff=27495)
 >

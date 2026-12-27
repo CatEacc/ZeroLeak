@@ -32,11 +32,14 @@ Windows users who only need **Mode A (No Docker)** can also download `ZeroLeak.e
 
 ## Three Isolation Modes
 
+> **Risk Note: Prefer `claude.ai` Web over Official Claude Desktop**
+> Community reverse-engineering has shown that the official Claude Desktop app (Windows / macOS) ships a native device-check module (`umber-finch`) that queries hardware IDs (`MachineGuid`, TPM keys, BIOS/SMBIOS), local listening TCP ports, Clash / sing-box proxy signatures, RDP sessions, and VM / sandbox indicators. Browser sandboxes cannot read these host internals. For daily anti-ban protection, **prefer Mode A (native isolated browser for web)** or **Mode B (Docker kill-switch browser)**; use **Mode C** primarily as an isolated kill-switch workspace for `Claude Code CLI`.
+
 | Mode | Best For | Core Protection | Footprint |
 | :--- | :--- | :--- | :--- |
-| **Mode A: Lightweight EXE / CLI** | Daily multi-account browsing without Docker | ~108 KB single binary, isolated Chromium profiles, 6-point pre-flight exit-IP/WebRTC/timezone check, no hardware fingerprint spoofing | Minimal, no Docker required |
-| **Mode B: Docker Browser (Port 3000)** | High-value Claude Max / web accounts | Dual-container `proxy-gate` (`iptables OUTPUT DROP` kill-switch, IPv6 disabled, Docker DNS `127.0.0.11:53` blocked) + isolated Chromium with enterprise policies (`WebRtcIPHandling`, `QuicAllowed: false`, `BuiltInDnsClientEnabled: false`) | ~1 GB image, < 1 GB RAM |
-| **Mode C: Docker Full Desktop (Port 3001)** | Claude Desktop + Claude Code + Chrome in one isolated box | Same `proxy-gate` kernel kill-switch + XFCE Linux desktop + official Chrome + official Claude Desktop + Claude Code | ~5-6 GB image, 16 GB+ RAM recommended |
+| **Mode A: Lightweight EXE / CLI (Recommended)** | Daily main & multi-account web browsing without Docker | ~108 KB single binary, native isolated Chromium profiles (avoids desktop host/proxy probing), 6-point pre-flight exit-IP/WebRTC/timezone check | Minimal, no Docker required |
+| **Mode B: Docker Browser (Port 3000)** | High-value Claude Max / zero-tolerance kill-switch web | Dual-container `proxy-gate` (`iptables OUTPUT DROP` kill-switch, IPv6 disabled, Docker DNS `127.0.0.11:53` blocked) + isolated Chromium with enterprise policies (`WebRtcIPHandling`, `QuicAllowed: false`, `BuiltInDnsClientEnabled: false`) | ~1 GB image, < 1 GB RAM |
+| **Mode C: Docker Full Desktop (Port 3001)** | Isolated `Claude Code CLI` + Linux browser workspace | Same `proxy-gate` kernel kill-switch + XFCE Linux desktop + official Chrome + `Claude Code` (optional desktop app included; prefer web/CLI for high-value accounts) | ~5-6 GB image, 16 GB+ RAM recommended |
 
 ## Key Features
 
