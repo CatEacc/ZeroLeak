@@ -118,10 +118,16 @@ UI_PORT="${UI_PORT:-${DEFAULT_PORT}}"
 read -rp "请输入隔离容器锁定时区 (回车默认 America/Los_Angeles): " SB_TZ
 SB_TZ="${SB_TZ:-America/Los_Angeles}"
 
+DIR_SLUG=$(basename "$PWD" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9_-]/-/g; s/^-*//; s/-*$//')
+DIR_SLUG="${DIR_SLUG:-sandbox}"
+MODE_TAG=$([ "$IS_DESKTOP" -eq 1 ] && echo "c" || echo "b")
+PROJ_NAME="zeroleak-${MODE_TAG}-${DIR_SLUG}"
+
 SAFE_URI="${V_URI//\'/}"
 (
     umask 077
     cat > .env <<EOF
+COMPOSE_PROJECT_NAME=${PROJ_NAME}
 VLESS_URI='${SAFE_URI}'
 PROXY_HOST=host.docker.internal
 PROXY_PORT=${P_PORT}
@@ -137,7 +143,7 @@ if [[ "$IS_DESKTOP" -eq 1 && -f "docker-compose.desktop.yml" ]]; then
 fi
 
 # Prevent inherited shell variables from overriding .env
-unset VLESS_URI PROXY_HOST PROXY_PORT SANDBOX_UI_PORT SANDBOX_TZ
+unset COMPOSE_PROJECT_NAME VLESS_URI PROXY_HOST PROXY_PORT SANDBOX_UI_PORT SANDBOX_TZ
 
 if [[ "$UPDATE_BROWSER" -eq 1 ]]; then
     if [[ "$IS_DESKTOP" -eq 1 ]]; then

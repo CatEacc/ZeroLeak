@@ -1,5 +1,3 @@
-name: zeroleak-sandbox
-
 services:
   proxy-gate:
     hostname: desktop-pc
@@ -55,7 +53,7 @@ services:
       - NO_PROXY=localhost,127.0.0.1
       - CHROME_CLI=--proxy-server=http://127.0.0.1:10809 --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic https://cateacc.github.io/check.html
     volumes:
-      - claude_sandbox_profile:/config
+      - zeroleak_browser_profile:/config
       - ./chromium-policies/managed_policies.json:/etc/chromium/policies/managed/managed_policies.json:ro
       - ./assets/favicon.ico:/usr/share/selkies/web/favicon.ico:ro
       - ./assets/icon.png:/usr/share/selkies/web/icon.png:ro
@@ -64,4 +62,4 @@ services:
       - ./assets/icon.png:/usr/share/selkies/www/icon.png:ro
 
 volumes:
-  claude_sandbox_profile:
+  zeroleak_browser_profile:

@@ -260,8 +260,14 @@ if (-not $reuseEnv) {
     $tzInput = (Read-Host "请输入隔离容器锁定时区 (直接回车默认 America/Los_Angeles)").Trim()
     $sbTz = if ([string]::IsNullOrWhiteSpace($tzInput)) { "America/Los_Angeles" } else { $tzInput }
 
+    $dirSlug = ((Split-Path -Leaf $workDir).ToLower() -replace '[^a-z0-9_-]', '-').Trim('-')
+    if ([string]::IsNullOrWhiteSpace($dirSlug)) { $dirSlug = "sandbox" }
+    $modeTag = if ($isDesktop) { "c" } else { "b" }
+    $projName = "zeroleak-$modeTag-$dirSlug"
+
     $safeUri = $vUri.Replace("'", "")
     $envContent = @(
+        "COMPOSE_PROJECT_NAME=$projName"
         "VLESS_URI='$safeUri'"
         "PROXY_HOST=host.docker.internal"
         "PROXY_PORT=$pPort"
@@ -276,7 +282,7 @@ $composeArgs = @()
 if ($isDesktop -and (Test-Path (Join-Path $workDir "docker-compose.desktop.yml"))) {
     $composeArgs = @("-f", "docker-compose.desktop.yml")
 }
-foreach ($vName in @("VLESS_URI", "PROXY_HOST", "PROXY_PORT", "SANDBOX_UI_PORT", "SANDBOX_TZ")) {
+foreach ($vName in @("COMPOSE_PROJECT_NAME", "VLESS_URI", "PROXY_HOST", "PROXY_PORT", "SANDBOX_UI_PORT", "SANDBOX_TZ")) {
     Remove-Item "Env:$vName" -ErrorAction SilentlyContinue
 }
 
