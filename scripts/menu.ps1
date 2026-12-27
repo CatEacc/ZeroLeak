@@ -5,7 +5,7 @@ $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$Version = "v1.1.0"
+$Version = "v1.1.1"
 $RawBase = "https://raw.githubusercontent.com/CatEacc/ZeroLeak/main"
 $SandboxDir = Join-Path $HOME "ZeroLeak\claude-sandbox"
 $DesktopDir = Join-Path $HOME "ZeroLeak\claude-desktop"
