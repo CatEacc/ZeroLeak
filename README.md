@@ -3,7 +3,7 @@
 [![License](https://img.shields.io/github/license/CatEacc/ZeroLeak?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-555?style=flat-square)](#一键安装与启动无需手动-git-clone) [![English](https://img.shields.io/badge/Docs-English-2563eb?style=flat-square)](README_EN.md)
 
-**Claude / ChatGPT / Codex 零泄露防封隔离沙箱**：专门解决“明明买了干净美国节点甚至真家宽，依然因为浏览器串 Cookie、代理闪断回退国内 IP、macOS 钥匙串残留或终端悄悄直连而连坐封号”的问题。
+**Claude / ChatGPT / Codex 零泄露防封隔离沙箱**：很多人买了干净美国节点甚至真家宽，仍会因浏览器串 Cookie、代理闪断回退国内 IP、macOS 钥匙串残留或终端直连而连坐封号，本工具专门用来隔绝这些泄露。
 
 # 一键安装与启动（无需手动 git clone）
 
@@ -39,7 +39,7 @@ npx skills add CatEacc/ZeroLeak
 
 </details>
 
-> 菜单内置 `[1]` 模式 A 下载并启动桌面 `ZeroLeak.exe`、`[2]` 模式 B 轻量纯浏览器物理断网锁（端口 3000）、`[3]` 模式 C 全能 Linux 桌面（Chrome + 官方 Claude Desktop + Claude Code，端口 3001，建议 16 GB+ 内存）、`[4]` 5 项掐断验收、`[5]` 升级内核/重建桌面、`[6]` 停止沙箱、`[7]` 一键复制多开、`[8]` 一键同步/恢复 Windows 系统时区、`[9]` 封号重生一键清空浏览器登录卷（防 `__Host-ant_trusted_device` 连坐，保留 `workspace` 代码）。
+> 菜单内置三种隔离模式：`[1]` 模式 A（桌面 `ZeroLeak.exe`）、`[2]` 模式 B（端口 3000 轻量纯浏览器物理断网锁）、`[3]` 模式 C（端口 3001 完整 Linux 桌面，含 Chrome / 官方 Claude Desktop / Claude Code，建议 16 GB+ 内存）。同时提供 `[4]` 5 项掐断验收、`[5]` 升级内核/重建桌面、`[6]` 停止沙箱、`[7]` 一键复制多开、`[8]` 同步/恢复 Windows 时区与 `[9]` 清空浏览器登录卷（清除 `__Host-ant_trusted_device`，保留 `workspace` 代码）。
 >
 > 仅使用 **模式 A（免 Docker 轻量单文件版）** 且不想敲命令？Windows 也可直接去 [Releases](https://github.com/CatEacc/ZeroLeak/releases) 下载 `ZeroLeak.exe` 到桌面双击即用；如需使用 **模式 B / 模式 C（Docker 物理断网锁）**，请运行上方一行总控命令自动拉取部署。
 
@@ -75,7 +75,7 @@ npx skills add CatEacc/ZeroLeak
 
 ![Docker 双容器物理断网锁实拍：本机打开 127.0.0.1:3000 进入纯净英文隔离环境](docker/claude-sandbox/claude_sandbox_preview.png)
 
-### 模式 C 实拍：独立全能 Linux 桌面（官方 Chrome + 官方 Claude Desktop + Claude Code）
+### 模式 C 实拍：独立完整 Linux 桌面（官方 Chrome + 官方 Claude Desktop + Claude Code）
 
 选择一键总控菜单 **`[3] 模式 C`** 后，启动完成会自动弹出独立无地址栏的 `CatEacc ZeroLeak` 桌面窗口，内置官方 Chrome、官方 Linux 版 Claude Desktop 和配好代理环境变量的 Claude Code 终端，全部共用同一套 `iptables OUTPUT DROP` 物理断网锁：
 
