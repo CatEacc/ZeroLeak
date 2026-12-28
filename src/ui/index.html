@@ -935,7 +935,7 @@ html, body {
         if (state.profiles[i].id === d.profile.id) state.profiles[i] = d.profile;
       }
       if (state.activeId === targetId) {
-        renderChecks(d.result.items || [], d.result.timezone || '');
+        renderChecks(d.result.items || [], d.result.timezoneVerified ? (d.result.timezone || '') : '');
       }
       renderProfiles();
       var verdict = d.result.overall === 'pass' ? '体检全部通过，可放心启动' : (d.result.overall === 'warn' ? '体检存在提醒项，请核对 IP 纯净度' : '体检未通过，已建议暂停登录');

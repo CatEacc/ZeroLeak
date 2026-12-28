@@ -38,8 +38,11 @@ RUN curl -fsSLo /usr/share/keyrings/claude-desktop-archive-keyring.asc \
     && rm -rf /var/lib/apt/lists/*
 
 # Official Node.js 22 LTS + Claude Code CLI
-RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
+RUN curl -fsSL -o /tmp/nodesource_setup_22.sh https://deb.nodesource.com/setup_22.x \
+    && bash /tmp/nodesource_setup_22.sh \
+    && rm -f /tmp/nodesource_setup_22.sh \
     && apt-get install -y --no-install-recommends nodejs \
+    && node -v | grep -qE '^v22\.' \
     && npm install -g @anthropic-ai/claude-code \
     && npm cache clean --force \
     && rm -rf /var/lib/apt/lists/*

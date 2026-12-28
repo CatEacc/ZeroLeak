@@ -139,7 +139,7 @@ if (-not $info -or $info.status -ne "success") {
     Write-Host "[PASS] 4. 语言对齐: $lang (原生浏览器内核，不魔改硬件指纹)" -ForegroundColor Green
 }
 
-Write-Host "[PASS] 5. WebRTC 防漏: 强制 disable_non_proxied_udp + 禁 QUIC" -ForegroundColor Green
+Write-Host "[INFO] 5. WebRTC 防漏（启动浏览器时应用）: 强制 disable_non_proxied_udp + 禁 QUIC" -ForegroundColor Cyan
 
 # 6. AI Reachability
 $cCode = (Invoke-CurlProxied @("-sS", "-o", "NUL", "-w", "%{http_code}", "--max-time", "6", "--proxy", $curlProxy, "https://claude.ai/")) -join ""
@@ -148,7 +148,13 @@ $cOk = $cCode -in @("200","301","302","403")
 $gOk = $gCode -in @("200","301","302","403")
 Write-Host "[$(if($cOk -and $gOk){'PASS'}else{'WARN'})] 6. AI 官网可达: Claude=$cCode | ChatGPT=$gCode" -ForegroundColor $(if($cOk -and $gOk){'Green'}else{'Yellow'})
 
-if ($Mode -eq "check") { exit 0 }
+if ($Mode -eq "check") {
+    if (-not $info -or $info.status -ne "success") {
+        Write-Host "[FAIL] 出口 IP 体检未获取到有效结果，请先排查代理节点。" -ForegroundColor Red
+        exit 1
+    }
+    exit 0
+}
 
 if ($Mode -eq "terminal") {
     $httpProxy = if ($Proxy -match '^socks5h?://') { $Proxy -replace '^socks5h?://', 'http://' } else { $Proxy }
