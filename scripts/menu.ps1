@@ -1,4 +1,4 @@
-# ZeroLeak Windows 一键总控菜单 (CatEacc)
+﻿# ZeroLeak Windows 一键总控菜单 (CatEacc)
 # Usage: irm https://raw.githubusercontent.com/CatEacc/ZeroLeak/main/install.ps1 | iex
 
 $ErrorActionPreference = "Stop"
@@ -304,8 +304,16 @@ while ($true) {
         "9" {
             Write-Host ""
             $targetDir = Select-DeployedDockerDir
-            if (-not (Test-Path (Join-Path $targetDir "docker-compose.yml"))) {
+            $composePath = Join-Path $targetDir "docker-compose.yml"
+            if (-not (Test-Path $composePath)) {
                 Write-Host "  未检测到已部署的 Docker 沙箱目录 ($targetDir)。" -ForegroundColor Yellow
+                Read-Host "  按回车返回菜单"
+                continue
+            }
+            if (Select-String -Path $composePath -Pattern "zeroleak_desktop_profile" -Quiet -ErrorAction SilentlyContinue) {
+                Write-Host "  [拦截] 检测到 $targetDir 为模式 C（完整 Linux 桌面），其命名卷挂载了整个 /config（含桌面文件与个人配置）。" -ForegroundColor Yellow
+                Write-Host "  为防止误删桌面个人文件，已禁止通过此入口执行整卷清空（docker compose down -v）。" -ForegroundColor Yellow
+                Write-Host "  如需仅清浏览器登录态，请进入桌面后手动清理 Chrome 配置目录，或先备份个人文件后再自行重置卷。" -ForegroundColor Gray
                 Read-Host "  按回车返回菜单"
                 continue
             }

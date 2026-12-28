@@ -678,7 +678,7 @@ namespace ZeroLeak
                         list[i].lastLang = res.lang;
                         list[i].lastStatus = res.overall;
                         list[i].lastChecked = res.checkedAt;
-                        File.WriteAllText(_profilesPath, Json.Serialize(list), Encoding.UTF8);
+                        WriteProfiles(list);
                         return list[i];
                     }
                 }
@@ -690,7 +690,34 @@ namespace ZeroLeak
         {
             lock (StoreLock)
             {
-                File.WriteAllText(_profilesPath, Json.Serialize(list), Encoding.UTF8);
+                string dir = Path.GetDirectoryName(_profilesPath);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                string tmp = _profilesPath + ".tmp." + Guid.NewGuid().ToString("N").Substring(0, 8);
+                string bak = _profilesPath + ".prev.bak";
+                string payload = Json.Serialize(list);
+                using (FileStream fs = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                using (StreamWriter sw = new StreamWriter(fs, new UTF8Encoding(false)))
+                {
+                    sw.Write(payload);
+                    sw.Flush();
+                    fs.Flush(true);
+                }
+                try
+                {
+                    if (File.Exists(_profilesPath))
+                    {
+                        File.Replace(tmp, _profilesPath, bak, true);
+                    }
+                    else
+                    {
+                        File.Move(tmp, _profilesPath);
+                    }
+                }
+                catch
+                {
+                    try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+                    throw;
+                }
             }
         }
 

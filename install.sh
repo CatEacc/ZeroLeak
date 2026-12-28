@@ -180,6 +180,13 @@ while true; do
         8)
             target_dir="$(select_deployed_dir)"
             if [[ -f "${target_dir}/docker-compose.yml" ]]; then
+                if grep -q "zeroleak_desktop_profile" "${target_dir}/docker-compose.yml" 2>/dev/null; then
+                    echo "  [拦截] 检测到 ${target_dir} 为模式 C（完整 Linux 桌面），其命名卷挂载了整个 /config（含桌面文件与个人配置）。"
+                    echo "  为防止误删桌面个人文件，已禁止通过此入口执行整卷清空（docker compose down -v）。"
+                    echo "  如需仅清浏览器登录态，请进入桌面后手动清理 Chrome / Chromium 配置目录，或先备份桌面文件后再自行重置卷。"
+                    read -r -p "  按回车返回菜单..." _
+                    continue
+                fi
                 echo "  [提示] 将清除 ${target_dir} 的 Docker 浏览器登录卷（含 Cookie / __Host-ant_trusted_device / 缓存），本地 workspace 代码目录完全保留。"
                 read -r -p "  确认清空请输 YES 回车（其他键取消）: " confirm
                 if [[ "$confirm" == "YES" ]]; then
