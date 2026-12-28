@@ -107,7 +107,7 @@ namespace ZeroLeak
 
     internal static class Program
     {
-        private const string AppVersion = "v1.1.2";
+        private const string AppVersion = "v1.1.3";
         private static readonly Regex SafeIdRe = new Regex("^[a-zA-Z0-9_-]{1,40}$", RegexOptions.Compiled);
         private static readonly Regex SafeProxyRe = new Regex("^(http|https|socks5|socks5h)://[a-zA-Z0-9.\\[\\]:-]+$", RegexOptions.Compiled);
         private static readonly Regex SafeLangRe = new Regex("^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})?$", RegexOptions.Compiled);
@@ -876,7 +876,14 @@ namespace ZeroLeak
                 return res;
             }
 
-            res.items.Add(new CheckItem { key = "proxy", label = "代理端口存活", status = "pass", value = host + ":" + port, detail = "本地代理通道在线，DNS 通过代理远程解析" });
+            if (port == 7890)
+            {
+                res.items.Add(new CheckItem { key = "proxy", label = "代理端口存活", status = "warn", value = host + ":" + port + " · 常见默认端口", detail = "本地代理通道在线；但 7890 为 Clash/NekoBox 常见默认端口，建议改用冷门高位端口以避开常见代理端口特征" });
+            }
+            else
+            {
+                res.items.Add(new CheckItem { key = "proxy", label = "代理端口存活", status = "pass", value = host + ":" + port, detail = "本地代理通道在线，DNS 通过代理远程解析" });
+            }
 
             // 2 & 6. Run 5 network probes in parallel (ip-api.com, ipapi.is, claude.ai, chatgpt.com, claude.ai/cdn-cgi/trace)
             int code = -1, code2 = -1, c1 = -1, c2 = -1, cTrace = -1;
@@ -1130,6 +1137,8 @@ namespace ZeroLeak
                 "Write-Host ('  HTTP(S) : ' + $env:ZL_HTTP_PROXY) -ForegroundColor Gray; " +
                 "Write-Host ('  SOCKS   : ' + $env:ZL_PROXY) -ForegroundColor Gray; " +
                 "Write-Host ('  Timezone: ' + $env:ZL_TZ) -ForegroundColor Gray; " +
+                "Write-Host '  Privacy : DISABLE_TELEMETRY=1 | DO_NOT_TRACK=1 | NONESSENTIAL_TRAFFIC=1' -ForegroundColor DarkCyan; " +
+                "Write-Host '  Notice  : Claude Code auto-update disabled; run update manually when needed' -ForegroundColor DarkGray; " +
                 "Write-Host '========================================================' -ForegroundColor DarkGray; " +
                 "Write-Host 'Ready for: claude / codex / gemini (HTTP_PROXY + NODE_USE_ENV_PROXY=1 isolated)' -ForegroundColor Green";
 
@@ -1149,6 +1158,9 @@ namespace ZeroLeak
             psi.EnvironmentVariables["https_proxy"] = httpProxy;
             psi.EnvironmentVariables["all_proxy"] = curlProxy;
             psi.EnvironmentVariables["NODE_USE_ENV_PROXY"] = "1";
+            psi.EnvironmentVariables["DISABLE_TELEMETRY"] = "1";
+            psi.EnvironmentVariables["DO_NOT_TRACK"] = "1";
+            psi.EnvironmentVariables["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] = "1";
             psi.EnvironmentVariables["NO_PROXY"] = "localhost,127.0.0.1";
             psi.EnvironmentVariables["TZ"] = tz;
             psi.EnvironmentVariables["LANG"] = lang;

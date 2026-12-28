@@ -32,8 +32,8 @@ Windows users who only need **Mode A (No Docker)** can also download `ZeroLeak.e
 
 ## Three Isolation Modes
 
-> **Risk Note: Prefer `claude.ai` Web over Official Claude Desktop**
-> Community reverse-engineering has shown that the official Claude Desktop app (Windows / macOS) ships a native device-check module (`umber-finch`) that queries hardware IDs (`MachineGuid`, TPM keys, BIOS/SMBIOS), local listening TCP ports, Clash / sing-box proxy signatures, RDP sessions, and VM / sandbox indicators. Browser sandboxes cannot read these host internals. For daily anti-ban protection, **prefer Mode A (native isolated browser for web)** or **Mode B (Docker kill-switch browser)**; use **Mode C** primarily as an isolated kill-switch workspace for `Claude Code CLI`.
+> **Risk Note: Prefer `claude.ai` Web over Official Claude Desktop, and Avoid Third-Party Patchers**
+> Community reverse-engineering has shown that the official Claude Desktop app (Windows / macOS) ships a native device-check module (`umber-finch`) that queries hardware IDs (`MachineGuid`, TPM keys, BIOS/SMBIOS), local listening TCP ports (including common proxy port `7890`), RDP sessions, and VM / sandbox indicators. Although Anthropic stated the test was toggled off remotely, the binary remains bundled locally and can be re-enabled remotely, whereas standalone `Claude Code CLI` does not include this module. **Do not use third-party injectors or binary patchers to spoof desktop fields**, as tampering checks may trigger bans. For daily protection, **prefer Mode A (native isolated browser for web)** or **Mode B (Docker kill-switch browser)**; use **Mode C** primarily as an isolated kill-switch workspace for `Claude Code CLI`.
 
 | Mode | Best For | Core Protection | Footprint |
 | :--- | :--- | :--- | :--- |
@@ -46,6 +46,7 @@ Windows users who only need **Mode A (No Docker)** can also download `ZeroLeak.e
 - **Kernel-Level Kill Switch (Modes B & C)**: `claude-box` shares `network_mode: "service:proxy-gate"` with no NIC of its own; `proxy-gate` drops all outbound traffic except the configured proxy/VLESS endpoint, preventing physical-NIC bypasses and fallback leaks.
 - **Multi-Instance Isolation**: Each sandbox directory generates its own `COMPOSE_PROJECT_NAME` and dedicated profile volume (`zeroleak_browser_profile` / `zeroleak_desktop_profile`), allowing multiple accounts or Mode B + Mode C to run side-by-side without cookie collisions.
 - **One-Click Profile Volume Reset**: Built-in menu option (`[9]` on Windows, `[8]` on macOS/Linux) clears the browser profile volume (including `__Host-ant_trusted_device` and cached state) while preserving your host `./workspace` code directory.
+- **Isolated AI CLI Terminal with Official Opt-Out Flags**: Mode A's CLI launcher and Mode C's desktop container automatically inject `NODE_USE_ENV_PROXY=1` along with official telemetry opt-out flags (`DISABLE_TELEMETRY=1`, `DO_NOT_TRACK=1`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`). Note: with `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` set, Claude Code will not auto-update silently—run your update command manually when upgrading.
 - **5-Point Read-Only Verification (`verify.bat` / `verify.sh`)**: Tests container health, direct `1.1.1.1` kill-switch drop, Docker DNS `127.0.0.11:53` timeout, overseas exit IP/country, and domestic probe consistency.
 
 ## Related Projects
