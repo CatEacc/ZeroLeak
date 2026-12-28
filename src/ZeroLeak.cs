@@ -749,7 +749,7 @@ namespace ZeroLeak
                     }
                 }
                 if (!found) list.Add(p);
-                File.WriteAllText(_profilesPath, Json.Serialize(list), Encoding.UTF8);
+                WriteProfiles(list);
                 return list;
             }
         }
@@ -760,7 +760,7 @@ namespace ZeroLeak
             {
                 List<Profile> list = LoadProfilesStrict();
                 list.RemoveAll(delegate(Profile item) { return item.id == id; });
-                File.WriteAllText(_profilesPath, Json.Serialize(list), Encoding.UTF8);
+                WriteProfiles(list);
                 return list;
             }
         }
