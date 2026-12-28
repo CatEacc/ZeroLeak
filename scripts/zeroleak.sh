@@ -85,11 +85,19 @@ printf "  %s──────────────────────�
 printf "  %sProfile:%s %s  |  %sProxy:%s %s\n" "${ESC}[38;2;121;192;255m" "$R" "$NAME" "${ESC}[38;2;121;192;255m" "$R" "$PROXY"
 printf "  %s──────────────────────────────────────────────────────────%s\n" "${ESC}[38;2;255;94;168m" "$R"
 
-# 1. Proxy Port Alive
-HOST_PORT="${PROXY#*://}"
-HOST_PORT="${HOST_PORT##*@}"
-P_HOST="${HOST_PORT%:*}"
-P_PORT="${HOST_PORT##*:}"
+# 1. Proxy Port Alive (strip IPv6 brackets cleanly via Python urlsplit)
+read -r P_HOST P_PORT < <(python3 -c '
+import sys, urllib.parse
+u = urllib.parse.urlsplit(sys.argv[1])
+h = u.hostname or ""
+p = u.port or 0
+if not h or not (1 <= p <= 65535):
+    sys.exit(1)
+print(h, p)
+' "$PROXY" 2>/dev/null) || {
+  echo "[FAIL] 1. Invalid proxy URL (${PROXY}). Expected scheme://host:port."
+  exit 1
+}
 if ! (echo > "/dev/tcp/${P_HOST}/${P_PORT}") 2>/dev/null; then
   echo "[FAIL] 1. Proxy port offline (${P_HOST}:${P_PORT}). Launch blocked to prevent IP leak."
   exit 1
