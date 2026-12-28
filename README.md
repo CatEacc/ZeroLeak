@@ -54,8 +54,8 @@ npx skills add CatEacc/ZeroLeak
 
 # 模式怎么选（三档按需选择）
 
-> **重要提示：防封优先用网页版，慎用官方 Claude Desktop 桌面客户端**
-> 社区逆向实测已披露，官方 Claude Desktop（Windows / macOS）内置设备检查模块（`umber-finch`），会采集 `MachineGuid`、TPM 公钥、主板/BIOS、本地监听端口、Clash / sing-box 代理特征、RDP 远程会话以及虚拟机/沙箱特征。浏览器受限于沙箱无法读取这些底层信息，因此**日常防封首选模式 A（原生浏览器跑 `claude.ai` 网页版）**；零容忍代理闪断选 **模式 B**；**模式 C** 建议主要用于物理断网锁隔离运行 `Claude Code CLI` 与 Linux 浏览器。
+> **重要提示：防封优先用网页版，慎用官方 Claude Desktop 桌面客户端，也不要装第三方注入器**
+> 社区逆向实测已披露，官方 Claude Desktop（Windows / macOS）内置设备检查模块（`umber-finch`），会采集 `MachineGuid`、TPM 公钥、主板/BIOS、本地监听端口（含 `7890` 等常见代理端口）、RDP 远程会话及虚拟机/沙箱特征；尽管官方回应称已远程关闭测试，但模块仍在本地安装包内、随时可远程重启，而纯 `Claude Code CLI` 实测不含该模块。**切勿使用第三方注入器或改包工具去伪造桌面端字段**（反而容易触发防篡改检测）。日常防封**首选模式 A（原生浏览器跑 `claude.ai` 网页版）**；零容忍代理闪断选 **模式 B**；**模式 C** 建议主要用于物理断网锁隔离运行 `Claude Code CLI` 与 Linux 浏览器。
 
 | 模式 | 适合谁 | 核心防封机制 | 资源占用 / 建议配置 |
 | :--- | :--- | :--- | :--- |
@@ -92,7 +92,7 @@ npx skills add CatEacc/ZeroLeak
 - **约 108KB 单文件零侵入**：Windows 轻量版基于原生 .NET 4.8，内置暗夜黑猫盾徽与一键同步/恢复系统时区，不装虚拟网卡、不弹 UAC（仅同步系统时区时按需授权）、没有臃肿 Electron 壳子。
 - **Claude 实见出口比对**：体检阶段直接比对 `claude.ai/cdn-cgi/trace` 与常规查询 IP，一眼揪出“分流分裂”和“IPv4 是家宽但 IPv6 走了机房段”的隐蔽风控坑。
 - **原生 Chrome 真指纹隔离**：每个账号独立 Profile 目录彻底隔断 Cookie 与本地存储，保留真实硬件指纹不做易风控魔改。
-- **隔离 AI CLI 终端（防 Claude Code 静默直连）**：一键拉起独立环境变量的 `Claude Code` / `Codex CLI` 终端，自动切换 HTTP 代理并注入 `NODE_USE_ENV_PROXY=1`，避免用 SOCKS5 时悄悄直连。
+- **隔离 AI CLI 终端（防静默直连 + 官方减遥测）**：一键拉起独立环境变量的 `Claude Code` / `Codex CLI` 终端，自动注入 HTTP 代理、`NODE_USE_ENV_PROXY=1` 以及官方减遥测变量（`DISABLE_TELEMETRY=1`、`DO_NOT_TRACK=1`、`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`）。注：开启 `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` 后，Claude Code 不会自动后台静默更新，想升级新版时手动运行更新命令即可。
 - **Docker 一键多开与内核保鲜**：多开只需复制整个 `claude-sandbox` 文件夹换端口，容器与登录卷自动隔离；日常回车秒开，输入 `u`（Mac/Linux 加 `--update`）即可拉取最新 Chromium 内核，超过 30 天未更新自动提醒。
 - **100% 明文公开构建**：GitHub Actions 自动构建并附带 `SHA256SUMS.txt` 与构建溯源签名（可用 `gh attestation verify ZeroLeak.exe --owner CatEacc` 复核）。
 

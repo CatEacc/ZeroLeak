@@ -10,6 +10,9 @@ export https_proxy="http://127.0.0.1:10809"
 export NO_PROXY="localhost,127.0.0.1"
 export no_proxy="localhost,127.0.0.1"
 export NODE_USE_ENV_PROXY=1
+export DISABLE_TELEMETRY=1
+export DO_NOT_TRACK=1
+export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
 EOF
 chmod 644 /etc/profile.d/zeroleak-proxy.sh
 
