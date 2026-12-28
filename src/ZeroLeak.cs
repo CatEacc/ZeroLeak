@@ -864,7 +864,7 @@ namespace ZeroLeak
             try
             {
                 Uri u = new Uri(proxyUrl);
-                host = u.Host;
+                host = u.DnsSafeHost;
                 port = u.Port;
                 using (TcpClient tc = new TcpClient())
                 {

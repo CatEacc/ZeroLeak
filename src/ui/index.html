@@ -898,6 +898,7 @@ html, body {
       if (!d.ok) { showToast(d.error || '保存失败'); return; }
       state.profiles = d.profiles || [];
       state.activeId = d.profile.id;
+      $('checksGrid').innerHTML = '';
       closeModal();
       renderProfiles();
       showToast('已保存环境：' + d.profile.name);
@@ -912,6 +913,7 @@ html, body {
       if (!d.ok) { showToast(d.error || '删除失败'); return; }
       state.profiles = d.profiles || [];
       state.activeId = state.profiles[0] ? state.profiles[0].id : null;
+      $('checksGrid').innerHTML = '';
       renderProfiles();
       showToast('已移除环境配置');
     });

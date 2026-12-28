@@ -25,6 +25,10 @@ done
 if [[ ! "$NAME" =~ ^[a-zA-Z0-9_-]{1,40}$ ]]; then
   echo "[ERR] Invalid profile name: $NAME"; exit 1
 fi
+case "$MODE" in
+  browser|terminal|check) ;;
+  *) echo "[ERR] Invalid --mode: $MODE (expected: browser|terminal|check)"; exit 1 ;;
+esac
 PROXY_RE='^(http|https|socks5|socks5h)://([^/@[:space:]]+@)?[][a-zA-Z0-9.:-]+$'
 if [[ ! "$PROXY" =~ $PROXY_RE ]]; then
   echo "[ERR] Invalid proxy URL: $PROXY"; exit 1

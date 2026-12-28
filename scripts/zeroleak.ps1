@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   ZeroLeak CLI (Windows) - 6-point pre-launch IP purity check + isolated native Chrome/Edge or AI CLI terminal.
 .EXAMPLE
