@@ -52,6 +52,7 @@ namespace ZeroLeak
         public string countryCode { get; set; }
         public string city { get; set; }
         public string timezone { get; set; }
+        public bool timezoneVerified { get; set; }
         public string lang { get; set; }
         public bool isResidential { get; set; }
         public string checkedAt { get; set; }
@@ -994,6 +995,7 @@ namespace ZeroLeak
                     value = res.exitIp + " · " + purityLabel,
                     detail = string.Format("{0} {1} | {2} ({3}ms)", res.country, res.city, res.isp, ms)
                 });
+                res.timezoneVerified = !string.IsNullOrEmpty(res.timezone);
                 TimeZoneInfo.ClearCachedData();
                 int localOffSec = (int)TimeZoneInfo.Local.GetUtcOffset(DateTime.UtcNow).TotalSeconds;
                 int exitOffSec = localOffSec;
@@ -1026,6 +1028,7 @@ namespace ZeroLeak
             {
                 res.overall = "warn";
                 res.timezone = "America/Los_Angeles";
+                res.timezoneVerified = false;
                 res.lang = "en-US";
                 res.items.Add(new CheckItem { key = "purity", label = "出口 IP 纯净度", status = "warn", value = "探测超时", detail = "代理已连通但 IP 体检接口超时，请检查节点联网" });
                 res.items.Add(new CheckItem { key = "tz", label = "时区自动对齐", status = "warn", value = res.timezone + " (默认)", detail = "未能读取出口时区，回退美西标准时区" });

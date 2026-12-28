@@ -160,7 +160,7 @@ else
   echo "[WARN] 3. Timezone fallback: ${TZ_VAL} (IP lookup failed)"
   echo "[WARN] 4. Language fallback: ${LANG_VAL} (IP lookup failed)"
 fi
-echo "[PASS] 5. WebRTC leak guard: disable_non_proxied_udp + disable QUIC"
+echo "[INFO] 5. WebRTC leak guard (applied on browser launch): disable_non_proxied_udp + disable QUIC"
 
 # 6. AI Reachability
 C_CODE=$(NO_PROXY="" no_proxy="" curl -q -sS -o /dev/null -w "%{http_code}" --max-time 6 --noproxy "" --proxy "$CURL_PROXY" "https://claude.ai/" || echo "000")
@@ -168,6 +168,10 @@ G_CODE=$(NO_PROXY="" no_proxy="" curl -q -sS -o /dev/null -w "%{http_code}" --ma
 echo "[INFO] 6. AI Reachability: Claude=${C_CODE} | ChatGPT=${G_CODE}"
 
 if [[ "$MODE" == "check" ]]; then
+  if [[ "$IP_OK" -ne 1 ]]; then
+    echo "[FAIL] Exit IP probe failed; check your proxy node before logging into high-value accounts."
+    exit 1
+  fi
   exit 0
 fi
 

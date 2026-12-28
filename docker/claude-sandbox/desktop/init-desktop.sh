@@ -59,7 +59,7 @@ chmod +x /usr/local/bin/zeroleak-claude-code
 # Wrapper: Update official Claude Desktop & Claude Code CLI through proxy-gate
 cat > /usr/local/bin/zeroleak-update-claude <<'EOF'
 #!/usr/bin/env bash
-exec xfce4-terminal --title="Update Claude Desktop & Claude Code" -e 'bash -lc "source /etc/profile.d/zeroleak-proxy.sh; echo \"[ZeroLeak] Updating Claude Desktop (official APT) and Claude Code CLI...\"; sudo -E apt-get update && sudo -E apt-get install --only-upgrade -y claude-desktop && sudo -E npm install -g @anthropic-ai/claude-code@latest; echo; read -rp \"Done. Press Enter to close...\" _"'
+exec xfce4-terminal --title="Update Claude Desktop & Claude Code" -e 'bash -lc "source /etc/profile.d/zeroleak-proxy.sh; echo \"[ZeroLeak] Updating Claude Desktop (official APT) and Claude Code CLI...\"; rc=0; sudo -E apt-get update && sudo -E apt-get install --only-upgrade -y claude-desktop && sudo -E npm install -g @anthropic-ai/claude-code@latest || rc=\$?; echo; if [ \"\$rc\" -eq 0 ]; then read -rp \"Done. Press Enter to close...\" _; else read -rp \"Update failed (exit \$rc). Press Enter to close...\" _; fi; exit \"\$rc\""'
 EOF
 chmod +x /usr/local/bin/zeroleak-update-claude
 
