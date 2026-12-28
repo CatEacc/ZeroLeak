@@ -185,7 +185,7 @@ CLI 常用模式:
 
 Docker 物理断网锁 (位于 docker/claude-sandbox/):
   Windows:       双击 start.bat 启动 | verify.bat 验收 | stop.bat 停止
-  macOS / Linux: bash start.sh  启动 | bash verify.sh  | bash stop.sh
+  macOS / Linux: bash start.sh  启动 | bash verify.sh  | docker compose down 停止
 
 反馈问题: https://github.com/CatEacc/ZeroLeak/issues
 频道 / 群: https://t.me/CatCryptoMaster · https://t.me/loorigroup
