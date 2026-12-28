@@ -262,8 +262,10 @@ if (-not $reuseEnv) {
 
     $dirSlug = ((Split-Path -Leaf $workDir).ToLower() -replace '[^a-z0-9_-]', '-').Trim('-')
     if ([string]::IsNullOrWhiteSpace($dirSlug)) { $dirSlug = "sandbox" }
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    $pathHash = ([System.BitConverter]::ToString($sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($workDir.ToLower()))).Replace("-", "").ToLower()).Substring(0, 6)
     $modeTag = if ($isDesktop) { "c" } else { "b" }
-    $projName = "zeroleak-$modeTag-$dirSlug"
+    $projName = "zeroleak-$modeTag-$dirSlug-$pathHash"
 
     $safeUri = $vUri.Replace("'", "")
     $envContent = @(

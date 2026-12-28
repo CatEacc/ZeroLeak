@@ -120,8 +120,9 @@ SB_TZ="${SB_TZ:-America/Los_Angeles}"
 
 DIR_SLUG=$(basename "$PWD" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9_-]/-/g; s/^-*//; s/-*$//')
 DIR_SLUG="${DIR_SLUG:-sandbox}"
+PATH_HASH=$(printf '%s' "$PWD" | (sha256sum 2>/dev/null || shasum -a 256 2>/dev/null || md5sum 2>/dev/null) | awk '{print substr($1,1,6)}')
 MODE_TAG=$([ "$IS_DESKTOP" -eq 1 ] && echo "c" || echo "b")
-PROJ_NAME="zeroleak-${MODE_TAG}-${DIR_SLUG}"
+PROJ_NAME="zeroleak-${MODE_TAG}-${DIR_SLUG}${PATH_HASH:+-$PATH_HASH}"
 
 SAFE_URI="${V_URI//\'/}"
 (
