@@ -15,8 +15,11 @@ permissions:
 jobs:
   verify-scripts:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
       - name: Check shell & Python scripts syntax
         run: |
           bash -n install.sh
@@ -26,11 +29,80 @@ jobs:
           bash -n docker/claude-sandbox/verify.sh
           bash -n docker/claude-sandbox/desktop/init-desktop.sh
           python3 -m py_compile docker/claude-sandbox/proxy-gate/vless_to_xray.py
-      - name: Smoke test zeroleak.sh proxy regex
+
+      - name: Check PowerShell (.ps1 & embedded .bat) AST syntax
+        shell: pwsh
+        run: |
+          $psFiles = @("install.ps1", "build.ps1", "scripts/menu.ps1", "scripts/zeroleak.ps1")
+          foreach ($f in $psFiles) {
+            $errs = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f).Path, [ref]$null, [ref]$errs)
+            if ($errs.Count -gt 0) {
+              $errs | ForEach-Object { Write-Error "${f}: $($_.Message)" }
+              exit 1
+            }
+          }
+          foreach ($bat in Get-ChildItem "docker/claude-sandbox/*.bat") {
+            $raw = [System.IO.File]::ReadAllText($bat.FullName, [System.Text.Encoding]::UTF8)
+            $idx = $raw.LastIndexOf("#__PS_START__")
+            if ($idx -lt 0) { Write-Error "Missing #__PS_START__ in $($bat.FullName)"; exit 1 }
+            $psBody = $raw.Substring($idx)
+            $errs = $null
+            [void][System.Management.Automation.Language.Parser]::ParseInput($psBody, [ref]$null, [ref]$errs)
+            if ($errs.Count -gt 0) {
+              $errs | ForEach-Object { Write-Error "$($bat.Name): $($_.Message)" }
+              exit 1
+            }
+          }
+
+      - name: Verify UTF-8 BOM, LF line endings, and Docker Compose mounts
+        run: |
+          python3 - <<'PY'
+          import glob, os, re
+
+          for ps_bom in ("scripts/menu.ps1", "scripts/zeroleak.ps1"):
+              b = open(ps_bom, "rb").read(3)
+              assert b == b"\xef\xbb\xbf", f"{ps_bom} must start with UTF-8 BOM (0xEF 0xBB 0xBF)"
+
+          for no_bom in ["install.ps1"] + sorted(glob.glob("docker/claude-sandbox/*.bat")):
+              b = open(no_bom, "rb").read(3)
+              assert b != b"\xef\xbb\xbf", f"{no_bom} must not have UTF-8 BOM"
+
+          sh_py = (
+              ["install.sh", "scripts/zeroleak.sh"]
+              + sorted(glob.glob("docker/claude-sandbox/**/*.sh", recursive=True))
+              + sorted(glob.glob("docker/claude-sandbox/**/*.py", recursive=True))
+          )
+          for p in sh_py:
+              data = open(p, "rb").read()
+              assert not data.startswith(b"\xef\xbb\xbf"), f"{p} must not have UTF-8 BOM"
+              assert b"\r" not in data, f"{p} must use LF line endings (found CR)"
+
+          ep = open("docker/claude-sandbox/proxy-gate/entrypoint.sh", encoding="utf-8").read()
+          assert "ahostsv4" not in ep, "entrypoint.sh must not use glibc-only getent ahostsv4 on Alpine musl"
+
+          for cf in sorted(glob.glob("docker/claude-sandbox/docker-compose*.yml")):
+              base_dir = os.path.dirname(cf)
+              text = open(cf, encoding="utf-8").read()
+              for m in re.finditer(r'(?:context:\s*|-\s*)(\./[^:\s"\']+)', text):
+                  rel = m.group(1)
+                  full = os.path.normpath(os.path.join(base_dir, rel))
+                  assert os.path.exists(full), f"{cf} references missing path: {rel} ({full})"
+          print("All encoding, musl, and Docker Compose path checks passed.")
+          PY
+
+      - name: Smoke test zeroleak.sh proxy & URL validation
         run: |
           out=$(bash scripts/zeroleak.sh --mode check --proxy socks5://127.0.0.1:1 2>&1 || true)
           echo "$out"
           echo "$out" | grep -q "Proxy port offline"
+          out_v6=$(bash scripts/zeroleak.sh --mode check --proxy 'socks5://[::1]:1' 2>&1 || true)
+          echo "$out_v6" | grep -q "Proxy port offline"
+          out_noport=$(bash scripts/zeroleak.sh --mode check --proxy socks5://127.0.0.1 2>&1 || true)
+          echo "$out_noport" | grep -q "Invalid proxy URL"
+          out_badurl=$(bash scripts/zeroleak.sh --mode browser --url 'https://claude.ai" --no-proxy-server' 2>&1 || true)
+          echo "$out_badurl" | grep -q "Invalid --url"
+
       - name: Check UI JS syntax
         run: |
           python3 -c '
@@ -46,9 +118,7 @@ jobs:
     runs-on: windows-latest
     needs: verify-scripts
     permissions:
-      contents: write
-      id-token: write
-      attestations: write
+      contents: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Compile ZeroLeak.exe (.NET 4.8)
@@ -66,21 +136,31 @@ jobs:
           path: |
             dist/ZeroLeak.exe
             dist/SHA256SUMS.txt
+
+  release:
+    runs-on: ubuntu-latest
+    needs: build-windows
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ZeroLeak-windows-x64
+          path: dist
       - name: Attest build provenance
-        if: github.event_name != 'pull_request'
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
         with:
           subject-path: dist/ZeroLeak.exe
       - name: Publish GitHub Release on tag
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
         run: |
-          $tag = "${{ github.ref_name }}"
-          gh release view $tag 2>$null
-          if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag dist/ZeroLeak.exe dist/SHA256SUMS.txt --clobber
-          } else {
-            gh release create $tag dist/ZeroLeak.exe dist/SHA256SUMS.txt --title $tag --generate-notes
-          }
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" dist/ZeroLeak.exe dist/SHA256SUMS.txt --clobber
+          else
+            gh release create "$TAG_NAME" dist/ZeroLeak.exe dist/SHA256SUMS.txt --title "$TAG_NAME" --generate-notes
+          fi

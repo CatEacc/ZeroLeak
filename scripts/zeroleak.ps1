@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  ZeroLeak CLI (Windows) - 6-point pre-launch IP purity check + isolated native Chrome/Edge or AI CLI terminal.
+  ZeroLeak CLI (Windows) - 6-point pre-launch IP purity check + isolated native Chrome/Edge/Brave or AI CLI terminal.
 .EXAMPLE
   .\zeroleak.ps1 -Name claude_main -Proxy socks5://127.0.0.1:10808
   .\zeroleak.ps1 -Name claude_main -Proxy http://127.0.0.1:7897 -Mode terminal
@@ -15,9 +15,28 @@ param(
 
 $ErrorActionPreference = "Stop"
 if ($Name -notmatch '^[a-zA-Z0-9_-]{1,40}$') { throw "Invalid profile name: $Name" }
-if ($Proxy -notmatch '^(http|https|socks5|socks5h)://([^/@\s]+@)?[a-zA-Z0-9.\[\]:-]+$') { throw "Invalid proxy format: $Proxy" }
+if ($Proxy -notmatch '^(http|https|socks5|socks5h)://([^/@\s]+@)?(\[[0-9a-fA-F:]+\]|[a-zA-Z0-9.-]+):([0-9]{1,5})$') {
+    throw "Invalid proxy format: $Proxy (expected scheme://host:port)"
+}
+$proxyPortNum = [int]$Matches[4]
+if ($proxyPortNum -lt 1 -or $proxyPortNum -gt 65535) {
+    throw "Invalid proxy port: $proxyPortNum (expected 1-65535)"
+}
 if ($Mode -eq "browser" -and $Proxy -match '@') {
     throw "Chrome/Edge --proxy-server 不支持带账号密码的代理链接，请先在 v2rayN / Clash 本地转一层无认证端口，或改用 -Mode terminal / check。"
+}
+
+$validUrl = $false
+if ($Url -eq "about:blank") {
+    $validUrl = $true
+} elseif ($Url -notmatch '["''\s]') {
+    $parsedTarget = $null
+    if ([Uri]::TryCreate($Url, [UriKind]::Absolute, [ref]$parsedTarget) -and ($parsedTarget.Scheme -eq "http" -or $parsedTarget.Scheme -eq "https")) {
+        $validUrl = $true
+    }
+}
+if (-not $validUrl) {
+    throw "Invalid -Url '$Url': only about:blank or http(s):// URLs without quotes or whitespace are allowed."
 }
 
 $curlProxy = if ($Proxy -match '^socks5://') { $Proxy -replace '^socks5://', 'socks5h://' } else { $Proxy }
@@ -59,7 +78,7 @@ function Show-CatEaccBanner {
     }
     $hr = "  $e[38;2;255;94;168m──────────────────────────────────────────────────────────$rs"
     Write-Host ""
-    Write-Host "  $e[1;38;2;57;208;216m猫e/acc (CatEacc)$rs $e[38;2;220;228;238m· ZeroLeak CLI 6 项防漏与家宽纯净度体检$rs $e[1;38;2;245;197;66mv1.1.3$rs"
+    Write-Host "  $e[1;38;2;57;208;216m猫e/acc (CatEacc)$rs $e[38;2;220;228;238m· ZeroLeak CLI 6 项防漏与家宽纯净度体检$rs $e[1;38;2;245;197;66mv1.1.4$rs"
     Write-Host $hr
     Write-Host "  $e[38;2;121;192;255mProfile:$rs $Name  |  $e[38;2;121;192;255mProxy:$rs $Proxy"
     Write-Host $hr
@@ -67,16 +86,45 @@ function Show-CatEaccBanner {
 
 Show-CatEaccBanner
 
-# 1. Proxy Port Alive
-$tc = New-Object System.Net.Sockets.TcpClient
-$ar = $tc.BeginConnect($u.Host, $u.Port, $null, $null)
-$ok = $ar.AsyncWaitHandle.WaitOne(1500, $false) -and $tc.Connected
-$tc.Close()
+# 1. Proxy Port Alive (IPv4 / IPv6 [::1] / hostname dual-stack safe)
+$proxyHostClean = $u.DnsSafeHost.Trim('[', ']')
+$proxyPort = $u.Port
+$displayHost = if ($proxyHostClean -match ':') { "[$proxyHostClean]" } else { $proxyHostClean }
+$ok = $false
+$ipLiteral = $null
+if ([System.Net.IPAddress]::TryParse($proxyHostClean, [ref]$ipLiteral)) {
+    $tc = New-Object System.Net.Sockets.TcpClient($ipLiteral.AddressFamily)
+    try {
+        $ar = $tc.BeginConnect($ipLiteral, $proxyPort, $null, $null)
+        $ok = $ar.AsyncWaitHandle.WaitOne(1500, $false) -and $tc.Connected
+    } catch {
+        $ok = $false
+    } finally {
+        $tc.Close()
+    }
+} else {
+    try {
+        foreach ($addr in [System.Net.Dns]::GetHostAddresses($proxyHostClean)) {
+            $tc = New-Object System.Net.Sockets.TcpClient($addr.AddressFamily)
+            try {
+                $ar = $tc.BeginConnect($addr, $proxyPort, $null, $null)
+                if ($ar.AsyncWaitHandle.WaitOne(1500, $false) -and $tc.Connected) {
+                    $ok = $true
+                    break
+                }
+            } catch {} finally {
+                $tc.Close()
+            }
+        }
+    } catch {
+        $ok = $false
+    }
+}
 if (-not $ok) {
-    Write-Host "[FAIL] 1. 代理端口离线 ($($u.Host):$($u.Port))，已拦截启动防止裸连暴露 IP！" -ForegroundColor Red
+    Write-Host "[FAIL] 1. 代理端口离线 (${displayHost}:${proxyPort})，已拦截启动防止裸连暴露 IP！" -ForegroundColor Red
     exit 1
 }
-Write-Host "[PASS] 1. 代理端口在线: $($u.Host):$($u.Port)" -ForegroundColor Green
+Write-Host "[PASS] 1. 代理端口在线: ${displayHost}:${proxyPort}" -ForegroundColor Green
 
 # Helper: clear inherited NO_PROXY/no_proxy only during curl.exe invocation, then restore
 function Invoke-CurlProxied([string[]]$CurlArgs) {
@@ -116,8 +164,9 @@ if (-not $info -or $info.status -ne "success") {
         $raw2 = (Invoke-CurlProxied @("-sS", "--max-time", "6", "--proxy", $curlProxy, "https://api.ipapi.is/?q=$($info.query)")) -join "`n"
         if ($raw2 -and $raw2.Trim().StartsWith("{")) {
             $info2 = $raw2 | ConvertFrom-Json
-            if ($null -ne $info2.is_datacenter -or $null -ne $info2.is_proxy -or $null -ne $info2.is_vpn) {
-                $isRes2 = (-not $info2.is_datacenter) -and (-not $info2.is_proxy) -and (-not $info2.is_vpn)
+            $sameIp = (-not $info2.ip) -or ($info2.ip -eq $info.query)
+            if ((-not $info2.error) -and $sameIp -and ($null -ne $info2.is_datacenter -or $null -ne $info2.is_proxy -or $null -ne $info2.is_vpn)) {
+                $isRes2 = (-not $info2.is_datacenter) -and (-not $info2.is_proxy) -and (-not $info2.is_vpn) -and (-not $info2.is_tor)
                 $isRes = $isRes1 -and $isRes2
                 $dbNote = "ip-api+ipapi.is"
             }
@@ -163,17 +212,61 @@ if ($Mode -eq "terminal") {
         Write-Host "[FAIL] 当前端口不支持 HTTP 代理 ($httpProxy)。Claude Code 仅支持 HTTP 代理，请使用 v2rayN (10808) 或 Clash (7897) 混合端口。" -ForegroundColor Red
         exit 1
     }
-    $env:HTTP_PROXY = $httpProxy
-    $env:HTTPS_PROXY = $httpProxy
-    $env:ALL_PROXY = $curlProxy
-    $env:http_proxy = $httpProxy
-    $env:https_proxy = $httpProxy
-    $env:all_proxy = $curlProxy
-    $env:NODE_USE_ENV_PROXY = "1"
-    $env:TZ = $tz
-    $env:LANG = "$lang.UTF-8"
-    Write-Host "`n已注入隔离 HTTP 代理 ($httpProxy) + NODE_USE_ENV_PROXY=1 与时区变量（仅当前终端有效），可直接运行 claude / codex / gemini。" -ForegroundColor Cyan
-    exit 0
+    if ($MyInvocation.InvocationName -eq '.') {
+        $env:HTTP_PROXY = $httpProxy
+        $env:HTTPS_PROXY = $httpProxy
+        $env:ALL_PROXY = $curlProxy
+        $env:http_proxy = $httpProxy
+        $env:https_proxy = $httpProxy
+        $env:all_proxy = $curlProxy
+        $env:NODE_USE_ENV_PROXY = "1"
+        $env:DISABLE_TELEMETRY = "1"
+        $env:DO_NOT_TRACK = "1"
+        $env:CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1"
+        $env:NO_PROXY = "localhost,127.0.0.1"
+        $env:no_proxy = "localhost,127.0.0.1"
+        $env:TZ = $tz
+        $env:LANG = "$lang.UTF-8"
+        Write-Host "`n已向当前点源会话注入隔离 HTTP 代理 ($httpProxy) + NODE_USE_ENV_PROXY=1 + 官方减遥测与时区变量，可直接运行 claude / codex / gemini。" -ForegroundColor Cyan
+        return
+    }
+    $bannerCmd = "`$Host.UI.RawUI.WindowTitle = 'ZeroLeak CLI · ' + `$env:ZL_PROFILE_NAME; " +
+        "Write-Host '========================================================' -ForegroundColor DarkGray; " +
+        "Write-Host '  ZeroLeak Isolated AI CLI Terminal' -ForegroundColor White; " +
+        "Write-Host ('  Profile : ' + `$env:ZL_PROFILE_NAME) -ForegroundColor Gray; " +
+        "Write-Host ('  HTTP(S) : ' + `$env:ZL_HTTP_PROXY) -ForegroundColor Gray; " +
+        "Write-Host ('  SOCKS   : ' + `$env:ZL_PROXY) -ForegroundColor Gray; " +
+        "Write-Host ('  Timezone: ' + `$env:ZL_TZ) -ForegroundColor Gray; " +
+        "Write-Host '  Privacy : DISABLE_TELEMETRY=1 | DO_NOT_TRACK=1 | NONESSENTIAL_TRAFFIC=1' -ForegroundColor DarkCyan; " +
+        "Write-Host '========================================================' -ForegroundColor DarkGray; " +
+        "Write-Host 'Ready for: claude / codex / gemini (type exit to leave isolated shell)' -ForegroundColor Green"
+    $sysPs = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
+    if (-not (Test-Path $sysPs)) { $sysPs = "powershell.exe" }
+    $psiTerm = New-Object System.Diagnostics.ProcessStartInfo
+    $psiTerm.FileName = $sysPs
+    $psiTerm.Arguments = "-NoLogo -NoExit -Command `"$bannerCmd`""
+    $psiTerm.UseShellExecute = $false
+    $psiTerm.EnvironmentVariables["ZL_PROFILE_NAME"] = $Name
+    $psiTerm.EnvironmentVariables["ZL_HTTP_PROXY"] = $httpProxy
+    $psiTerm.EnvironmentVariables["ZL_PROXY"] = $curlProxy
+    $psiTerm.EnvironmentVariables["ZL_TZ"] = $tz
+    $psiTerm.EnvironmentVariables["HTTP_PROXY"] = $httpProxy
+    $psiTerm.EnvironmentVariables["HTTPS_PROXY"] = $httpProxy
+    $psiTerm.EnvironmentVariables["ALL_PROXY"] = $curlProxy
+    $psiTerm.EnvironmentVariables["http_proxy"] = $httpProxy
+    $psiTerm.EnvironmentVariables["https_proxy"] = $httpProxy
+    $psiTerm.EnvironmentVariables["all_proxy"] = $curlProxy
+    $psiTerm.EnvironmentVariables["NODE_USE_ENV_PROXY"] = "1"
+    $psiTerm.EnvironmentVariables["DISABLE_TELEMETRY"] = "1"
+    $psiTerm.EnvironmentVariables["DO_NOT_TRACK"] = "1"
+    $psiTerm.EnvironmentVariables["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] = "1"
+    $psiTerm.EnvironmentVariables["NO_PROXY"] = "localhost,127.0.0.1"
+    $psiTerm.EnvironmentVariables["no_proxy"] = "localhost,127.0.0.1"
+    $psiTerm.EnvironmentVariables["TZ"] = $tz
+    $psiTerm.EnvironmentVariables["LANG"] = "$lang.UTF-8"
+    $procTerm = [System.Diagnostics.Process]::Start($psiTerm)
+    $procTerm.WaitForExit()
+    exit $procTerm.ExitCode
 }
 
 # Launch isolated native browser
@@ -181,22 +274,55 @@ $candidates = @(
     "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
     "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
     "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe",
+    "$env:ProgramFiles\BraveSoftware\Brave-Browser\Application\brave.exe",
+    "$env:LOCALAPPDATA\BraveSoftware\Brave-Browser\Application\brave.exe",
     "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
     "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe"
 )
 $exe = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
-if (-not $exe) { throw "未找到系统 Chrome 或 Edge 浏览器" }
+if (-not $exe) { throw "未找到系统 Chrome / Brave / Edge 浏览器" }
 
 $profileDir = Join-Path $env:LOCALAPPDATA "ZeroLeak\profiles\$Name"
 New-Item -ItemType Directory -Force -Path $profileDir | Out-Null
 
 $chromeProxy = if ($Proxy -match '^socks5h://') { $Proxy -replace '^socks5h://', 'socks5://' } else { $Proxy }
-$proxyHost = try { ([Uri]$chromeProxy).Host } catch { "127.0.0.1" }
+$lockFile = Join-Path $profileDir "lockfile"
+$activeProxyPath = Join-Path $profileDir ".zeroleak_active_proxy"
+$profileBusy = $false
+if (Test-Path -LiteralPath $lockFile) {
+    try {
+        $fs = [System.IO.File]::Open($lockFile, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+        $fs.Close()
+    } catch {
+        $profileBusy = $true
+    }
+}
+if ($profileBusy) {
+    $lastProxy = ""
+    if (Test-Path -LiteralPath $activeProxyPath) {
+        try { $lastProxy = ([System.IO.File]::ReadAllText($activeProxyPath, [System.Text.Encoding]::UTF8)).Trim() } catch {}
+    }
+    if (-not $lastProxy -or ($lastProxy -ne $chromeProxy)) {
+        Write-Host "[FAIL] 该环境 ($Name) 的隔离浏览器仍在运行（或后台驻留），为确保新代理与防漏参数生效，请先关闭该浏览器窗口后再启动！" -ForegroundColor Red
+        exit 1
+    }
+}
+
+$proxyHost = try { ([Uri]$chromeProxy).DnsSafeHost.Trim('[', ']') } catch { "127.0.0.1" }
 if (-not $proxyHost) { $proxyHost = "127.0.0.1" }
+$isEdge = $exe.EndsWith("msedge.exe", [System.StringComparison]::OrdinalIgnoreCase)
+$extraFlags = if ($isEdge) {
+    "--disable-sync --disable-features=msImplicitSignIn,msEdgeAccountConsistency --no-service-autorun --disable-background-mode"
+} else {
+    "--disable-sync"
+}
 $psi = New-Object System.Diagnostics.ProcessStartInfo
 $psi.FileName = $exe
-$psi.Arguments = "--user-data-dir=`"$profileDir`" --proxy-server=`"$chromeProxy`" --host-resolver-rules=`"MAP * ~NOTFOUND , EXCLUDE $proxyHost`" --lang=$lang --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic --no-first-run --no-default-browser-check `"$Url`""
+$psi.Arguments = "--user-data-dir=`"$profileDir`" --proxy-server=`"$chromeProxy`" --host-resolver-rules=`"MAP * ~NOTFOUND , EXCLUDE $proxyHost`" --lang=$lang --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic --no-first-run --no-default-browser-check $extraFlags `"$Url`""
 $psi.UseShellExecute = $false
 $psi.EnvironmentVariables["TZ"] = $tz
 [System.Diagnostics.Process]::Start($psi) | Out-Null
+if (-not $profileBusy) {
+    try { [System.IO.File]::WriteAllText($activeProxyPath, $chromeProxy, (New-Object System.Text.UTF8Encoding($false))) } catch {}
+}
 Write-Host "`n已启动隔离浏览器 ($Name) -> $Url" -ForegroundColor Green

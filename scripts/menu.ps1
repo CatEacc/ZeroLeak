@@ -5,7 +5,7 @@ $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$Version = "v1.1.3"
+$Version = "v1.1.4"
 $RawBase = "https://raw.githubusercontent.com/CatEacc/ZeroLeak/main"
 $SandboxDir = Join-Path $HOME "ZeroLeak\claude-sandbox"
 $DesktopDir = Join-Path $HOME "ZeroLeak\claude-desktop"
@@ -65,7 +65,7 @@ function Show-CatEaccMenuBanner {
     $cDim    = "$e[38;5;245m"
     Write-Host ""
     Write-Host "  ${cWhite}请选择部署 / 运维方案：$rs"
-    Write-Host "  ${cGreen}[1]$rs ${cWhite}模式 A：ZeroLeak.exe 轻量单文件$rs ${cCyan}★ 推荐 · 108KB 免 Docker · 6项体检 + 独立浏览器$rs"
+    Write-Host "  ${cGreen}[1]$rs ${cWhite}模式 A：ZeroLeak.exe 轻量单文件$rs ${cCyan}* 推荐 · 114KB 免 Docker · 6项体检 + 独立浏览器$rs"
     Write-Host "  ${cGreen}[2]$rs ${cWhite}模式 B：Docker 轻量纯浏览器$rs ${cYellow}· 双容器物理断网锁 · 端口 3000 · 省内存$rs"
     Write-Host "  ${cGreen}[3]$rs ${cWhite}模式 C：Docker 全能 Linux 桌面$rs ${cPink}· Chrome + 官方 Claude Desktop + Claude Code · 建议 16GB+ 内存$rs"
     Write-Host "  ${cGreen}[4]$rs ${cWhite}运行 Docker 断网锁 5 项一键验收$rs ${cCyan}· verify.bat 只读验真$rs"
@@ -83,12 +83,10 @@ function Sync-DockerSandboxFiles {
         [string]$TargetDir,
         [switch]$DesktopMode
     )
-    $gateDir   = Join-Path $TargetDir "proxy-gate"
-    $polDir    = Join-Path $TargetDir "chromium-policies"
-    $assetsDir = Join-Path $TargetDir "assets"
-    New-Item -ItemType Directory -Force -Path $gateDir | Out-Null
-    New-Item -ItemType Directory -Force -Path $polDir | Out-Null
-    New-Item -ItemType Directory -Force -Path $assetsDir | Out-Null
+    $syncTmp = "$TargetDir.sync_tmp"
+    if (Test-Path -LiteralPath $syncTmp) {
+        Remove-Item -LiteralPath $syncTmp -Recurse -Force -ErrorAction SilentlyContinue
+    }
     $files = @(
         "start.bat",
         "verify.bat",
@@ -101,10 +99,6 @@ function Sync-DockerSandboxFiles {
         "proxy-gate/vless_to_xray.py"
     )
     if ($DesktopMode) {
-        $deskDir = Join-Path $TargetDir "desktop"
-        $wsDir   = Join-Path $TargetDir "workspace"
-        New-Item -ItemType Directory -Force -Path $deskDir | Out-Null
-        New-Item -ItemType Directory -Force -Path $wsDir | Out-Null
         $files += @("desktop/Dockerfile", "desktop/init-desktop.sh")
     } else {
         $files += "docker-compose.yml"
@@ -112,23 +106,49 @@ function Sync-DockerSandboxFiles {
     $label = if ($DesktopMode) { "模式 C（全能 Linux 桌面）" } else { "模式 B（轻量纯浏览器）" }
     Write-Host "  正在拉取最新 ${label} 文件到 $TargetDir ..." -ForegroundColor Cyan
     $ts = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-    foreach ($rel in $files) {
-        $url = "$RawBase/docker/claude-sandbox/${rel}?t=$ts"
-        $dst = Join-Path $TargetDir ($rel -replace '/', '\')
-        if ($rel -like "*.bat") {
-            $resp = Invoke-WebRequest -Uri $url -UseBasicParsing
-            $txt = [System.Text.Encoding]::UTF8.GetString($resp.RawContentStream.ToArray())
-            $txt = ($txt -replace "`r`n", "`n") -replace "`n", "`r`n"
-            [System.IO.File]::WriteAllText($dst, $txt, (New-Object System.Text.UTF8Encoding($false)))
-        } else {
-            Invoke-WebRequest -Uri $url -OutFile $dst -UseBasicParsing
+    try {
+        foreach ($sub in @("proxy-gate", "chromium-policies", "assets")) {
+            New-Item -ItemType Directory -Force -Path (Join-Path $syncTmp $sub) | Out-Null
+        }
+        if ($DesktopMode) {
+            New-Item -ItemType Directory -Force -Path (Join-Path $syncTmp "desktop") | Out-Null
+        }
+        foreach ($rel in $files) {
+            $url = "$RawBase/docker/claude-sandbox/${rel}?t=$ts"
+            $tmpDst = Join-Path $syncTmp ($rel -replace '/', '\')
+            if ($rel -like "*.bat") {
+                $resp = Invoke-WebRequest -Uri $url -TimeoutSec 30 -UseBasicParsing
+                $txt = [System.Text.Encoding]::UTF8.GetString($resp.RawContentStream.ToArray())
+                $txt = ($txt -replace "`r`n", "`n") -replace "`n", "`r`n"
+                [System.IO.File]::WriteAllText($tmpDst, $txt, (New-Object System.Text.UTF8Encoding($false)))
+            } else {
+                Invoke-WebRequest -Uri $url -OutFile $tmpDst -TimeoutSec 30 -UseBasicParsing
+            }
+        }
+        if ($DesktopMode) {
+            $composeUrl = "$RawBase/docker/claude-sandbox/docker-compose.desktop.yml?t=$ts"
+            Invoke-WebRequest -Uri $composeUrl -OutFile (Join-Path $syncTmp "docker-compose.yml") -TimeoutSec 30 -UseBasicParsing
+        }
+
+        foreach ($sub in @("proxy-gate", "chromium-policies", "assets")) {
+            New-Item -ItemType Directory -Force -Path (Join-Path $TargetDir $sub) | Out-Null
+        }
+        if ($DesktopMode) {
+            New-Item -ItemType Directory -Force -Path (Join-Path $TargetDir "desktop") | Out-Null
+            New-Item -ItemType Directory -Force -Path (Join-Path $TargetDir "workspace") | Out-Null
+        }
+        $copyList = @($files)
+        if ($DesktopMode) { $copyList += "docker-compose.yml" }
+        foreach ($rel in $copyList) {
+            $relWin = $rel -replace '/', '\'
+            Copy-Item -LiteralPath (Join-Path $syncTmp $relWin) -Destination (Join-Path $TargetDir $relWin) -Force
+        }
+        Write-Host "  [完成] 文件已就绪。" -ForegroundColor Green
+    } finally {
+        if (Test-Path -LiteralPath $syncTmp) {
+            Remove-Item -LiteralPath $syncTmp -Recurse -Force -ErrorAction SilentlyContinue
         }
     }
-    if ($DesktopMode) {
-        $composeUrl = "$RawBase/docker/claude-sandbox/docker-compose.desktop.yml?t=$ts"
-        Invoke-WebRequest -Uri $composeUrl -OutFile (Join-Path $TargetDir "docker-compose.yml") -UseBasicParsing
-    }
-    Write-Host "  [完成] 文件已就绪。" -ForegroundColor Green
 }
 
 function Select-DeployedDockerDir {
@@ -153,12 +173,19 @@ function Invoke-BatScript {
         Read-Host "  按回车返回菜单"
         return
     }
+    $rawContent = [System.IO.File]::ReadAllText($BatPath, [System.Text.Encoding]::UTF8)
+    if ($rawContent.LastIndexOf('#__PS_START__') -lt 0) {
+        Write-Host "  [错误] 脚本格式损坏（未找到 #__PS_START__ 入口标记）：$BatPath" -ForegroundColor Red
+        Write-Host "  请重新运行菜单同步最新沙箱文件后再试。" -ForegroundColor Yellow
+        Read-Host "  按回车返回菜单"
+        return
+    }
     $prevBat = $env:BAT_FILE
     $env:BAT_FILE = $BatPath
     try {
         $psExe = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
         if (-not (Test-Path $psExe)) { $psExe = "powershell.exe" }
-        $cmd = '$c=[System.IO.File]::ReadAllText($env:BAT_FILE,[System.Text.Encoding]::UTF8); $i=$c.LastIndexOf(''#__PS_START__''); Invoke-Expression $c.Substring($i)'
+        $cmd = '$c=[System.IO.File]::ReadAllText($env:BAT_FILE,[System.Text.Encoding]::UTF8); $i=$c.LastIndexOf(''#__PS_START__''); if ($i -lt 0) { Write-Host ''  [错误] 脚本缺少 #__PS_START__ 标记'' -ForegroundColor Red; exit 1 }; Invoke-Expression $c.Substring($i)'
         & $psExe -NoProfile -ExecutionPolicy Bypass -Command $cmd
         if ($LASTEXITCODE -ne 0) {
             Write-Host ""
@@ -218,13 +245,16 @@ while ($true) {
             if ($running) {
                 Write-Host "  检测到旧版 ZeroLeak.exe 正在运行，正在关闭以便更新..." -ForegroundColor Yellow
                 $running | Stop-Process -Force -ErrorAction SilentlyContinue
-                Start-Sleep -Milliseconds 500
+                $running | Wait-Process -Timeout 5 -ErrorAction SilentlyContinue
+                Start-Sleep -Milliseconds 300
             }
             Write-Host "  正在下载最新 ZeroLeak.exe 到桌面..." -ForegroundColor Cyan
             $tmpExe = "$ExeDesktop.tmp"
+            $bakExe = "$ExeDesktop.bak"
             try {
                 Invoke-WebRequest -Uri "https://github.com/CatEacc/ZeroLeak/releases/latest/download/ZeroLeak.exe" -OutFile $tmpExe -TimeoutSec 60 -UseBasicParsing
-                $sums = (Invoke-WebRequest -Uri "https://github.com/CatEacc/ZeroLeak/releases/latest/download/SHA256SUMS.txt" -TimeoutSec 30 -UseBasicParsing).Content
+                $resp = Invoke-WebRequest -Uri "https://github.com/CatEacc/ZeroLeak/releases/latest/download/SHA256SUMS.txt" -TimeoutSec 30 -UseBasicParsing
+                $sums = [System.Text.Encoding]::UTF8.GetString($resp.RawContentStream.ToArray())
                 $expectedHash = ""
                 foreach ($line in ($sums -split "`r?`n")) {
                     if ($line -match '^\s*([0-9a-fA-F]{64})\s+\*?ZeroLeak\.exe\s*$') { $expectedHash = $Matches[1].ToLowerInvariant(); break }
@@ -232,42 +262,95 @@ while ($true) {
                 if (-not $expectedHash) { throw "无法在 SHA256SUMS.txt 中解析 ZeroLeak.exe 校验值" }
                 $actualHash = (Get-FileHash -Path $tmpExe -Algorithm SHA256).Hash.ToLowerInvariant()
                 if ($actualHash -ne $expectedHash) { throw "SHA256 校验失败 (期望 $expectedHash，实际 $actualHash)" }
-                Move-Item -Path $tmpExe -Destination $ExeDesktop -Force
+
+                $replaced = $false
+                $replaceErr = $null
+                for ($attempt = 1; $attempt -le 5; $attempt++) {
+                    try {
+                        if (Test-Path -LiteralPath $ExeDesktop) {
+                            [System.IO.File]::Replace($tmpExe, $ExeDesktop, $bakExe, $true)
+                            if (Test-Path -LiteralPath $bakExe) {
+                                Remove-Item -LiteralPath $bakExe -Force -ErrorAction SilentlyContinue
+                            }
+                        } else {
+                            Move-Item -LiteralPath $tmpExe -Destination $ExeDesktop -Force
+                        }
+                        $replaced = $true
+                        break
+                    } catch {
+                        $replaceErr = $_
+                        Start-Sleep -Milliseconds 400
+                    }
+                }
+                if (-not $replaced) {
+                    throw "无法写入桌面 ZeroLeak.exe（已保留旧版文件，可能被实时扫描或旧进程占用）: $($replaceErr.Exception.Message)"
+                }
                 Write-Host "  [完成] SHA256 校验通过，已保存到 $ExeDesktop，正在启动..." -ForegroundColor Green
                 Start-Process -FilePath $ExeDesktop
             } catch {
-                if (Test-Path $tmpExe) { Remove-Item -Force $tmpExe -ErrorAction SilentlyContinue }
+                if (Test-Path -LiteralPath $tmpExe) { Remove-Item -LiteralPath $tmpExe -Force -ErrorAction SilentlyContinue }
+                if (Test-Path -LiteralPath $bakExe) { Remove-Item -LiteralPath $bakExe -Force -ErrorAction SilentlyContinue }
                 Write-Host "  [失败] 下载或校验 ZeroLeak.exe 出错: $($_.Exception.Message)" -ForegroundColor Red
             }
             Read-Host "  按回车返回菜单"
         }
         "2" {
             Write-Host ""
-            Sync-DockerSandboxFiles -TargetDir $SandboxDir
-            Invoke-BatScript -BatPath (Join-Path $SandboxDir "start.bat")
+            try {
+                Sync-DockerSandboxFiles -TargetDir $SandboxDir
+                Invoke-BatScript -BatPath (Join-Path $SandboxDir "start.bat")
+            } catch {
+                Write-Host "  [失败] 拉取模式 B 沙箱文件出错: $($_.Exception.Message)" -ForegroundColor Red
+                Read-Host "  按回车返回菜单"
+            }
         }
         "3" {
             Write-Host ""
-            Sync-DockerSandboxFiles -TargetDir $DesktopDir -DesktopMode
-            Invoke-BatScript -BatPath (Join-Path $DesktopDir "start.bat")
+            try {
+                Sync-DockerSandboxFiles -TargetDir $DesktopDir -DesktopMode
+                Invoke-BatScript -BatPath (Join-Path $DesktopDir "start.bat")
+            } catch {
+                Write-Host "  [失败] 拉取模式 C 桌面沙箱文件出错: $($_.Exception.Message)" -ForegroundColor Red
+                Read-Host "  按回车返回菜单"
+            }
         }
         "4" {
             Write-Host ""
             $targetDir = Select-DeployedDockerDir
-            if (-not (Test-Path (Join-Path $targetDir "verify.bat"))) {
-                Sync-DockerSandboxFiles -TargetDir $SandboxDir
-                $targetDir = $SandboxDir
+            try {
+                if (-not (Test-Path (Join-Path $targetDir "verify.bat"))) {
+                    if ($targetDir -eq $DesktopDir) {
+                        Sync-DockerSandboxFiles -TargetDir $DesktopDir -DesktopMode
+                    } else {
+                        Sync-DockerSandboxFiles -TargetDir $targetDir
+                    }
+                }
+                Invoke-BatScript -BatPath (Join-Path $targetDir "verify.bat")
+            } catch {
+                Write-Host "  [失败] 同步验收脚本出错: $($_.Exception.Message)" -ForegroundColor Red
+                Read-Host "  按回车返回菜单"
             }
-            Invoke-BatScript -BatPath (Join-Path $targetDir "verify.bat")
         }
         "5" {
             Write-Host ""
             $targetDir = Select-DeployedDockerDir
-            if (-not (Test-Path (Join-Path $targetDir "docker-compose.yml"))) {
-                Sync-DockerSandboxFiles -TargetDir $SandboxDir
-                $targetDir = $SandboxDir
+            try {
+                if (-not (Test-Path (Join-Path $targetDir "docker-compose.yml"))) {
+                    if ($targetDir -eq $DesktopDir) {
+                        Sync-DockerSandboxFiles -TargetDir $DesktopDir -DesktopMode
+                    } else {
+                        Sync-DockerSandboxFiles -TargetDir $targetDir
+                    }
+                }
+            } catch {
+                Write-Host "  [失败] 同步沙箱文件出错: $($_.Exception.Message)" -ForegroundColor Red
+                Read-Host "  按回车返回菜单"
+                continue
             }
             Push-Location $targetDir
+            foreach ($vName in @("COMPOSE_FILE", "COMPOSE_PROJECT_NAME", "VLESS_URI", "PROXY_HOST", "PROXY_PORT", "SANDBOX_UI_PORT", "SANDBOX_TZ")) {
+                Remove-Item "Env:$vName" -ErrorAction SilentlyContinue
+            }
             $updateOk = $true
             if (Test-Path (Join-Path $targetDir "desktop\Dockerfile")) {
                 Write-Host "  正在拉取最新底座并重建全能桌面镜像..." -ForegroundColor Cyan
@@ -308,9 +391,14 @@ while ($true) {
             $idx = 2
             while (Test-Path (Join-Path $HOME "ZeroLeak\claude-sandbox-$idx")) { $idx++ }
             $newDir = Join-Path $HOME "ZeroLeak\claude-sandbox-$idx"
-            Sync-DockerSandboxFiles -TargetDir $newDir
-            Write-Host "  已创建独立多开目录：$newDir（启动时请选不同端口，例如 $(3000 + $idx - 1)）" -ForegroundColor Green
-            Invoke-BatScript -BatPath (Join-Path $newDir "start.bat")
+            try {
+                Sync-DockerSandboxFiles -TargetDir $newDir
+                Write-Host "  已创建独立多开目录：$newDir（启动时请选不同端口，例如 $(3000 + $idx - 1)）" -ForegroundColor Green
+                Invoke-BatScript -BatPath (Join-Path $newDir "start.bat")
+            } catch {
+                Write-Host "  [失败] 拉取多开目录文件出错: $($_.Exception.Message)" -ForegroundColor Red
+                Read-Host "  按回车返回菜单"
+            }
         }
         "8" {
             Invoke-TimeZoneMenu
@@ -336,7 +424,7 @@ while ($true) {
             $confirm = (Read-Host "  确认清空请输 YES 回车（其他键取消）").Trim()
             if ($confirm -eq "YES") {
                 Push-Location $targetDir
-                foreach ($vName in @("COMPOSE_PROJECT_NAME", "VLESS_URI", "PROXY_HOST", "PROXY_PORT", "SANDBOX_UI_PORT", "SANDBOX_TZ")) {
+                foreach ($vName in @("COMPOSE_FILE", "COMPOSE_PROJECT_NAME", "VLESS_URI", "PROXY_HOST", "PROXY_PORT", "SANDBOX_UI_PORT", "SANDBOX_TZ")) {
                     Remove-Item "Env:$vName" -ErrorAction SilentlyContinue
                 }
                 docker compose down -v

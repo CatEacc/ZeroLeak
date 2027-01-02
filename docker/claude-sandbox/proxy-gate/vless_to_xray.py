@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
 import ipaddress, json, os, socket, sys, urllib.parse
 
-def resolve_ipv4(host: str, port: int) -> str:
+def resolve_ipv4_list(host: str, port: int) -> list:
     try:
         ip_obj = ipaddress.ip_address(host)
         if ip_obj.version == 6:
             raise SystemExit(f"[proxy-gate] 沙箱已禁用 IPv6，暂不支持纯 IPv6 节点地址 ({host})，请换用 IPv4 或域名节点。")
-        return host
+        return [str(ip_obj)]
     except ValueError:
         pass
     try:
         infos = socket.getaddrinfo(host, port, socket.AF_INET, socket.SOCK_STREAM)
-        if infos:
-            return infos[0][4][0]
+        ips = []
+        for item in infos:
+            ip = item[4][0]
+            if ip and ip not in ips:
+                ips.append(ip)
+        if ips:
+            return ips
     except OSError:
         pass
     raise SystemExit(f"[proxy-gate] 无法将节点域名 {host} 解析为 IPv4 地址，已中止启动，请检查节点域名或宿主机 DNS。")
@@ -30,8 +35,10 @@ def main():
     qs = urllib.parse.parse_qs(u.query)
     get = lambda k, d="": (qs.get(k) or [d])[0]
 
-    resolved_ip = resolve_ipv4(host, port)
-    net = get("type", "tcp")
+    resolved_ips = resolve_ipv4_list(host, port)
+    net = get("type", "tcp").lower()
+    if net == "splithttp":
+        net = "xhttp"
     sec = get("security", "none")
     flow = get("flow", "")
     enc = get("encryption", "none")
@@ -39,18 +46,20 @@ def main():
     alpn_raw = get("alpn", "")
     alpn_list = [x.strip() for x in alpn_raw.split(",") if x.strip()] if alpn_raw else []
     allow_insecure = get("allowInsecure", "").lower() in ("1", "true")
+    pbk_val = get("pbk", "").replace(" ", "+")
+    pqv_val = get("pqv", "").replace(" ", "+")
 
     stream = {"network": net, "security": sec}
     if sec == "reality":
         stream["realitySettings"] = {
             "serverName": sni_val,
             "fingerprint": get("fp", "chrome"),
-            "publicKey": get("pbk", ""),
+            "publicKey": pbk_val,
             "shortId": get("sid", ""),
             "spiderX": get("spx", "/"),
         }
-        if get("pqv"):
-            stream["realitySettings"]["mldsa65Verify"] = get("pqv")
+        if pqv_val:
+            stream["realitySettings"]["mldsa65Verify"] = pqv_val
     elif sec == "tls":
         tls_cfg = {
             "serverName": sni_val,
@@ -82,6 +91,8 @@ def main():
     if flow:
         user_obj["flow"] = flow
 
+    vnext_list = [{"address": ip, "port": port, "users": [user_obj]} for ip in resolved_ips]
+
     cfg = {
         "log": {"loglevel": "warning"},
         "inbounds": [
@@ -98,7 +109,7 @@ def main():
             {
                 "tag": "proxy",
                 "protocol": "vless",
-                "settings": {"vnext": [{"address": resolved_ip, "port": port, "users": [user_obj]}]},
+                "settings": {"vnext": vnext_list},
                 "streamSettings": stream,
             },
             {"tag": "block", "protocol": "blackhole", "settings": {}},
@@ -116,7 +127,7 @@ def main():
     with open("/tmp/xray.json", "w", encoding="utf-8") as f:
         json.dump(cfg, f, indent=2)
     os.chmod("/tmp/xray.json", 0o600)
-    print(f"{host} {resolved_ip} {port}")
+    print(f"{host} {','.join(resolved_ips)} {port}")
 
 if __name__ == "__main__":
     main()

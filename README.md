@@ -59,7 +59,7 @@ npx skills add CatEacc/ZeroLeak
 
 | 模式 | 适合谁 | 核心防封机制 | 资源占用 / 建议配置 |
 | :--- | :--- | :--- | :--- |
-| **模式 A · 轻量 EXE（主力首选）** | 日常主力与多号、不想装 Docker | 约 108KB 单文件 · 原生 Chrome 独立 Profile（绕开桌面端硬件/代理扫盘）+ 6 项体检 + `claude.ai` 实见出口比对 + 一键同步时区 | 极轻，免 Docker，任意配置即用 |
+| **模式 A · 轻量 EXE（主力首选）** | 日常主力与多号、不想装 Docker | 约 114KB 单文件 · 原生 Chrome 独立 Profile（绕开桌面端硬件/代理扫盘）+ 6 项体检 + `claude.ai` 实见出口比对 + 一键同步时区 | 极轻，免 Docker，任意配置即用 |
 | **模式 B · Docker 浏览器** | Claude Max / 零容忍闪断漏 IP（网页版） | 端口 3000 · 内置 Xray + `iptables OUTPUT DROP` 物理断网锁（封死内置 DNS `127.0.0.11`） | 镜像约 1 GB，内存几百 MB 至 1 GB |
 | **模式 C · 独立 Linux 桌面** | 需要物理断网锁隔离跑 `Claude Code CLI` | 端口 3001 · 复用物理断网锁 + XFCE + 官方 Chrome + `Claude Code`（另附可选桌面端，高价值号优先走网页版或 CLI） | 镜像约 5-6 GB，**建议 16 GB+ 内存** |
 
@@ -89,7 +89,7 @@ npx skills add CatEacc/ZeroLeak
 # 核心特点
 
 - **物理级 Kill Switch**：Docker 守门员容器执行 `iptables OUTPUT DROP` 并封死内置 DNS `127.0.0.11`，哪怕代理崩溃重启那 1-2 秒也绝对 0 字节回退直连。
-- **约 108KB 单文件零侵入**：Windows 轻量版基于原生 .NET 4.8，内置暗夜黑猫盾徽与一键同步/恢复系统时区，不装虚拟网卡、不弹 UAC（仅同步系统时区时按需授权）、没有臃肿 Electron 壳子。
+- **约 114KB 单文件零侵入**：Windows 轻量版基于原生 .NET 4.8，内置暗夜黑猫盾徽与一键同步/恢复系统时区，不装虚拟网卡、不弹 UAC（仅同步系统时区时按需授权）、没有臃肿 Electron 壳子。
 - **Claude 实见出口比对**：体检阶段直接比对 `claude.ai/cdn-cgi/trace` 与常规查询 IP，一眼揪出“分流分裂”和“IPv4 是家宽但 IPv6 走了机房段”的隐蔽风控坑。
 - **原生 Chrome 真指纹隔离**：每个账号独立 Profile 目录彻底隔断 Cookie 与本地存储，保留真实硬件指纹不做易风控魔改。
 - **隔离 AI CLI 终端（防静默直连 + 官方减遥测）**：一键拉起独立环境变量的 `Claude Code` / `Codex CLI` 终端，自动注入 HTTP 代理、`NODE_USE_ENV_PROXY=1` 以及官方减遥测变量（`DISABLE_TELEMETRY=1`、`DO_NOT_TRACK=1`、`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`）。注：开启 `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` 后，Claude Code 不会自动后台静默更新，想升级新版时手动运行更新命令即可。

@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 set "BAT_FILE=%~f0"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$c=[System.IO.File]::ReadAllText($env:BAT_FILE,[System.Text.Encoding]::UTF8); $i=$c.LastIndexOf('#__PS_START__'); Invoke-Expression $c.Substring($i)"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$c=[System.IO.File]::ReadAllText($env:BAT_FILE,[System.Text.Encoding]::UTF8); $i=$c.LastIndexOf('#__PS_START__'); if($i -lt 0){exit 1}; Invoke-Expression $c.Substring($i)"
 exit /b %errorlevel%
 #__PS_START__
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -9,6 +9,10 @@ $Host.UI.RawUI.WindowTitle = "Claude 双容器零泄露隔离沙箱 - 停止服�
 
 $workDir = Split-Path -Parent $env:BAT_FILE
 Set-Location -LiteralPath $workDir
+
+foreach ($vName in @("COMPOSE_FILE", "COMPOSE_PROJECT_NAME", "VLESS_URI", "PROXY_HOST", "PROXY_PORT", "SANDBOX_UI_PORT", "SANDBOX_TZ")) {
+    Remove-Item "Env:$vName" -ErrorAction SilentlyContinue
+}
 
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
     $candidates = @(
