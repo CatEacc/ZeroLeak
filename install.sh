@@ -80,16 +80,16 @@ sync_docker_files() {
     mkdir -p "${target}/proxy-gate" "${target}/chromium-policies" "${target}/assets"
     echo "  正在拉取最新 Docker 断网锁文件到 ${target} ..."
     for rel in start.sh verify.sh assets/favicon.ico assets/icon.png chromium-policies/managed_policies.json proxy-gate/Dockerfile proxy-gate/entrypoint.sh proxy-gate/vless_to_xray.py; do
-        curl -fsSL "${RAW_BASE}/docker/claude-sandbox/${rel}" -o "${target}/${rel}"
+        curl -fsSL --connect-timeout 10 --max-time 60 "${RAW_BASE}/docker/claude-sandbox/${rel}" -o "${target}/${rel}"
     done
     if [[ "$mode" == "desktop" ]]; then
         mkdir -p "${target}/desktop" "${target}/workspace"
-        curl -fsSL "${RAW_BASE}/docker/claude-sandbox/docker-compose.desktop.yml" -o "${target}/docker-compose.yml"
-        curl -fsSL "${RAW_BASE}/docker/claude-sandbox/desktop/Dockerfile" -o "${target}/desktop/Dockerfile"
-        curl -fsSL "${RAW_BASE}/docker/claude-sandbox/desktop/init-desktop.sh" -o "${target}/desktop/init-desktop.sh"
+        curl -fsSL --connect-timeout 10 --max-time 60 "${RAW_BASE}/docker/claude-sandbox/docker-compose.desktop.yml" -o "${target}/docker-compose.yml"
+        curl -fsSL --connect-timeout 10 --max-time 60 "${RAW_BASE}/docker/claude-sandbox/desktop/Dockerfile" -o "${target}/desktop/Dockerfile"
+        curl -fsSL --connect-timeout 10 --max-time 60 "${RAW_BASE}/docker/claude-sandbox/desktop/init-desktop.sh" -o "${target}/desktop/init-desktop.sh"
         chmod +x "${target}/desktop/init-desktop.sh"
     else
-        curl -fsSL "${RAW_BASE}/docker/claude-sandbox/docker-compose.yml" -o "${target}/docker-compose.yml"
+        curl -fsSL --connect-timeout 10 --max-time 60 "${RAW_BASE}/docker/claude-sandbox/docker-compose.yml" -o "${target}/docker-compose.yml"
     fi
     chmod +x "${target}/start.sh" "${target}/verify.sh" "${target}/proxy-gate/entrypoint.sh"
     echo "  [完成] 文件已就绪。"

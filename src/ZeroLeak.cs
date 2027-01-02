@@ -827,13 +827,18 @@ namespace ZeroLeak
             psi.StandardOutputEncoding = Encoding.UTF8;
             using (Process proc = Process.Start(psi))
             {
-                string stdout = proc.StandardOutput.ReadToEnd();
-                proc.WaitForExit((timeoutSec + 3) * 1000);
+                StringBuilder outSb = new StringBuilder();
+                proc.OutputDataReceived += (s, ev) => { if (ev.Data != null) outSb.AppendLine(ev.Data); };
+                proc.ErrorDataReceived += (s, ev) => { };
+                proc.BeginOutputReadLine();
+                proc.BeginErrorReadLine();
+                bool exited = proc.WaitForExit((timeoutSec + 3) * 1000);
+                if (exited) proc.WaitForExit();
+                else { try { proc.Kill(); } catch { } }
                 sw.Stop();
                 elapsedMs = sw.ElapsedMilliseconds;
-                exitCode = proc.HasExited ? proc.ExitCode : -1;
-                if (!proc.HasExited) { try { proc.Kill(); } catch { } }
-                return (stdout ?? "").Trim();
+                exitCode = exited ? proc.ExitCode : -1;
+                return outSb.ToString().Trim();
             }
         }
 
@@ -1121,11 +1126,12 @@ namespace ZeroLeak
                 : p.proxy;
             bool isEdge = exe.EndsWith("msedge.exe", StringComparison.OrdinalIgnoreCase);
             string edgeGuard = isEdge ? " --disable-sync --disable-features=msImplicitSignIn,msEdgeAccountConsistency" : " --disable-sync";
+            string resolverRule = string.Format("MAP * ~NOTFOUND , EXCLUDE {0}", string.IsNullOrEmpty(pHost) ? "127.0.0.1" : pHost);
             ProcessStartInfo psi = new ProcessStartInfo();
             psi.FileName = exe;
             psi.Arguments = string.Format(
-                "--user-data-dir=\"{0}\" --proxy-server=\"{1}\" --lang={2} --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic --no-first-run --no-default-browser-check{3} \"{4}\"",
-                profileDir, chromeProxy, lang, edgeGuard, url);
+                "--user-data-dir=\"{0}\" --proxy-server=\"{1}\" --host-resolver-rules=\"{2}\" --lang={3} --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic --no-first-run --no-default-browser-check{4} \"{5}\"",
+                profileDir, chromeProxy, resolverRule, lang, edgeGuard, url);
             psi.UseShellExecute = false;
             Process.Start(psi);
             return null;
