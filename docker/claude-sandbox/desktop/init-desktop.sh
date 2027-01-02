@@ -22,10 +22,12 @@ cat > /usr/local/bin/zeroleak-chrome <<'EOF'
 export HTTP_PROXY="http://127.0.0.1:10809"
 export HTTPS_PROXY="http://127.0.0.1:10809"
 export NO_PROXY="localhost,127.0.0.1"
+export no_proxy="localhost,127.0.0.1"
 BIN="$(command -v google-chrome-stable || command -v chromium-browser || command -v chromium)"
 TARGET="${1:-https://cateacc.github.io/check.html}"
 exec "$BIN" \
   --proxy-server="http://127.0.0.1:10809" \
+  --host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE 127.0.0.1 , EXCLUDE localhost" \
   --force-webrtc-ip-handling-policy=disable_non_proxied_udp \
   --disable-quic \
   --no-first-run \

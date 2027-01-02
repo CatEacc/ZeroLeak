@@ -15,6 +15,9 @@ using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
+[assembly: AssemblyVersion("1.1.4.0")]
+[assembly: AssemblyFileVersion("1.1.4.0")]
+
 namespace ZeroLeak
 {
     public class Profile
@@ -108,9 +111,9 @@ namespace ZeroLeak
 
     internal static class Program
     {
-        private const string AppVersion = "v1.1.3";
+        private const string AppVersion = "v1.1.4";
         private static readonly Regex SafeIdRe = new Regex("^[a-zA-Z0-9_-]{1,40}$", RegexOptions.Compiled);
-        private static readonly Regex SafeProxyRe = new Regex("^(http|https|socks5|socks5h)://[a-zA-Z0-9.\\[\\]:-]+$", RegexOptions.Compiled);
+        private static readonly Regex SafeProxyRe = new Regex("^(http|https|socks5|socks5h)://(\\[[0-9a-fA-F:]+\\]|[a-zA-Z0-9.-]+):([0-9]{1,5})$", RegexOptions.Compiled);
         private static readonly Regex SafeLangRe = new Regex("^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})?$", RegexOptions.Compiled);
         private static readonly Regex SafeTzRe = new Regex("^[a-zA-Z0-9_/+.-]{1,64}$", RegexOptions.Compiled);
         private static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
@@ -342,7 +345,7 @@ namespace ZeroLeak
                 ProcessStartInfo psi = new ProcessStartInfo();
                 psi.FileName = browser;
                 string extra = isEdge
-                    ? " --inprivate --disable-sync --disable-features=msImplicitSignIn,msEdgeAccountConsistency"
+                    ? " --inprivate --disable-sync --disable-features=msImplicitSignIn,msEdgeAccountConsistency --no-service-autorun --disable-background-mode"
                     : " --disable-sync";
                 psi.Arguments = string.Format("--app=\"{0}\" --user-data-dir=\"{1}\" --window-size=1180,760 --no-first-run --no-default-browser-check{2}", url, uiProfile, extra);
                 psi.UseShellExecute = false;
@@ -464,7 +467,9 @@ namespace ZeroLeak
                     if (!SafeIdRe.IsMatch(p.id)) { WriteJson(resp, 400, new { ok = false, error = "Invalid profile ID" }); return; }
                     if (string.IsNullOrEmpty(p.name)) p.name = "未命名环境";
                     p.proxy = (p.proxy ?? "").Trim();
-                    if (!SafeProxyRe.IsMatch(p.proxy)) { WriteJson(resp, 400, new { ok = false, error = "代理格式需为 http:// 或 socks5://host:port" }); return; }
+                    string chkHost;
+                    int chkPort;
+                    if (!IsValidProxyUrl(p.proxy, out chkHost, out chkPort)) { WriteJson(resp, 400, new { ok = false, error = "代理格式需为 http:// 或 socks5://host:port（端口 1-65535）" }); return; }
                     if (string.IsNullOrEmpty(p.browser)) p.browser = "auto";
 
                     // Preserve server-side inspection fields only if proxy & browser are unchanged
@@ -828,17 +833,33 @@ namespace ZeroLeak
             using (Process proc = Process.Start(psi))
             {
                 StringBuilder outSb = new StringBuilder();
-                proc.OutputDataReceived += (s, ev) => { if (ev.Data != null) outSb.AppendLine(ev.Data); };
+                proc.OutputDataReceived += (s, ev) =>
+                {
+                    if (ev.Data != null)
+                    {
+                        lock (outSb) { outSb.AppendLine(ev.Data); }
+                    }
+                };
                 proc.ErrorDataReceived += (s, ev) => { };
                 proc.BeginOutputReadLine();
                 proc.BeginErrorReadLine();
                 bool exited = proc.WaitForExit((timeoutSec + 3) * 1000);
-                if (exited) proc.WaitForExit();
-                else { try { proc.Kill(); } catch { } }
+                if (exited)
+                {
+                    proc.WaitForExit();
+                }
+                else
+                {
+                    try { proc.Kill(); } catch { }
+                    try { if (proc.WaitForExit(2000)) proc.WaitForExit(); } catch { }
+                }
                 sw.Stop();
                 elapsedMs = sw.ElapsedMilliseconds;
                 exitCode = exited ? proc.ExitCode : -1;
-                return outSb.ToString().Trim();
+                lock (outSb)
+                {
+                    return outSb.ToString().Trim();
+                }
             }
         }
 
@@ -863,20 +884,58 @@ namespace ZeroLeak
             }
         }
 
-        private static bool CheckProxyPortAlive(string proxyUrl, out string host, out int port)
+        private static bool IsValidProxyUrl(string proxyUrl, out string host, out int port)
         {
-            host = "127.0.0.1";
+            host = "";
             port = 0;
+            if (string.IsNullOrEmpty(proxyUrl)) return false;
+            Match m = SafeProxyRe.Match(proxyUrl);
+            if (!m.Success) return false;
+            if (!int.TryParse(m.Groups[3].Value, out port) || port < 1 || port > 65535) return false;
             try
             {
                 Uri u = new Uri(proxyUrl);
                 host = u.DnsSafeHost;
-                port = u.Port;
-                using (TcpClient tc = new TcpClient())
+                return !string.IsNullOrEmpty(host) && u.Port == port;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static bool CheckProxyPortAlive(string proxyUrl, out string host, out int port)
+        {
+            if (!IsValidProxyUrl(proxyUrl, out host, out port))
+            {
+                if (string.IsNullOrEmpty(host)) host = "127.0.0.1";
+                return false;
+            }
+            try
+            {
+                IPAddress ipAddr;
+                if (IPAddress.TryParse(host, out ipAddr))
                 {
-                    IAsyncResult ar = tc.BeginConnect(host, port, null, null);
-                    return ar.AsyncWaitHandle.WaitOne(1500, false) && tc.Connected;
+                    using (TcpClient tc = new TcpClient(ipAddr.AddressFamily))
+                    {
+                        IAsyncResult ar = tc.BeginConnect(ipAddr, port, null, null);
+                        return ar.AsyncWaitHandle.WaitOne(1500, false) && tc.Connected;
+                    }
                 }
+                IPAddress[] addrs = Dns.GetHostAddresses(host);
+                for (int i = 0; i < addrs.Length; i++)
+                {
+                    try
+                    {
+                        using (TcpClient tc = new TcpClient(addrs[i].AddressFamily))
+                        {
+                            IAsyncResult ar = tc.BeginConnect(addrs[i], port, null, null);
+                            if (ar.AsyncWaitHandle.WaitOne(1500, false) && tc.Connected) return true;
+                        }
+                    }
+                    catch { }
+                }
+                return false;
             }
             catch
             {
@@ -909,13 +968,14 @@ namespace ZeroLeak
                 return res;
             }
 
+            string hostLabel = host.Contains(":") ? ("[" + host + "]") : host;
             if (port == 7890)
             {
-                res.items.Add(new CheckItem { key = "proxy", label = "代理端口存活", status = "warn", value = host + ":" + port + " · 常见默认端口", detail = "本地代理通道在线；但 7890 为 Clash/NekoBox 常见默认端口，建议改用冷门高位端口以避开常见代理端口特征" });
+                res.items.Add(new CheckItem { key = "proxy", label = "代理端口存活", status = "warn", value = hostLabel + ":" + port + " · 常见默认端口", detail = "本地代理通道在线；但 7890 为 Clash/NekoBox 常见默认端口，建议改用冷门高位端口以避开常见代理端口特征" });
             }
             else
             {
-                res.items.Add(new CheckItem { key = "proxy", label = "代理端口存活", status = "pass", value = host + ":" + port, detail = "本地代理通道在线，DNS 通过代理远程解析" });
+                res.items.Add(new CheckItem { key = "proxy", label = "代理端口存活", status = "pass", value = hostLabel + ":" + port, detail = "本地代理通道在线，DNS 通过代理远程解析" });
             }
 
             // 2 & 6. Run 5 network probes in parallel (ip-api.com, ipapi.is, claude.ai, chatgpt.com, claude.ai/cdn-cgi/trace)
@@ -955,8 +1015,12 @@ namespace ZeroLeak
                 string purityLabel = res1 ? "原生住宅/ISP (仅 ip-api 单库)" : "机房/代理段 (仅 ip-api 单库)";
                 res.isResidential = res1;
 
-                // Strict dual-DB intersection with ipapi.is (both DBs must agree, including is_tor)
-                if (ipapiIs != null)
+                // Strict dual-DB intersection with ipapi.is (verify no error, risk fields present, and matching exit IP)
+                bool ipapiValid = ipapiIs != null
+                    && !ipapiIs.ContainsKey("error")
+                    && (ipapiIs.ContainsKey("is_datacenter") || ipapiIs.ContainsKey("is_proxy") || ipapiIs.ContainsKey("is_vpn"))
+                    && (!ipapiIs.ContainsKey("ip") || string.Equals(Convert.ToString(ipapiIs["ip"]).Trim(), res.exitIp, StringComparison.OrdinalIgnoreCase));
+                if (ipapiValid)
                 {
                     bool dc2 = ipapiIs.ContainsKey("is_datacenter") && Convert.ToBoolean(ipapiIs["is_datacenter"]);
                     bool proxy2 = ipapiIs.ContainsKey("is_proxy") && Convert.ToBoolean(ipapiIs["is_proxy"]);
@@ -1092,13 +1156,35 @@ namespace ZeroLeak
             return res;
         }
 
+        private static bool IsProfileBrowserRunning(string profileDir)
+        {
+            string lockPath = Path.Combine(profileDir, "lockfile");
+            if (!File.Exists(lockPath)) return false;
+            try
+            {
+                using (FileStream fs = new FileStream(lockPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                {
+                    return false;
+                }
+            }
+            catch (IOException)
+            {
+                return true;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return true;
+            }
+        }
+
         private static string LaunchIsolatedBrowser(Profile p, string targetUrl)
         {
             string pHost;
             int pPort;
             if (!CheckProxyPortAlive(p.proxy, out pHost, out pPort))
             {
-                return string.Format("本地代理端口离线 ({0}:{1})，已拦截启动以防裸连暴露真实 IP", pHost, pPort);
+                string pHostLabel = (pHost ?? "").Contains(":") ? ("[" + pHost + "]") : pHost;
+                return string.Format("本地代理端口离线 ({0}:{1})，已拦截启动以防裸连暴露真实 IP", pHostLabel, pPort);
             }
 
             string exe = FindBrowserExe(p.browser);
@@ -1124,9 +1210,28 @@ namespace ZeroLeak
             string chromeProxy = p.proxy.StartsWith("socks5h://", StringComparison.OrdinalIgnoreCase)
                 ? "socks5://" + p.proxy.Substring("socks5h://".Length)
                 : p.proxy;
+            string activeProxyPath = Path.Combine(profileDir, ".zeroleak_active_proxy");
+            bool profileBusy = IsProfileBrowserRunning(profileDir);
+            if (profileBusy)
+            {
+                string activeProxy = "";
+                try
+                {
+                    if (File.Exists(activeProxyPath)) activeProxy = File.ReadAllText(activeProxyPath, Encoding.UTF8).Trim();
+                }
+                catch { }
+                if (string.IsNullOrEmpty(activeProxy) || !string.Equals(activeProxy, chromeProxy, StringComparison.OrdinalIgnoreCase))
+                {
+                    return "该环境的隔离浏览器仍在运行（或后台驻留），为确保新代理与防漏参数生效，请先关闭该浏览器窗口后再启动";
+                }
+            }
+
             bool isEdge = exe.EndsWith("msedge.exe", StringComparison.OrdinalIgnoreCase);
-            string edgeGuard = isEdge ? " --disable-sync --disable-features=msImplicitSignIn,msEdgeAccountConsistency" : " --disable-sync";
-            string resolverRule = string.Format("MAP * ~NOTFOUND , EXCLUDE {0}", string.IsNullOrEmpty(pHost) ? "127.0.0.1" : pHost);
+            string edgeGuard = isEdge
+                ? " --disable-sync --disable-features=msImplicitSignIn,msEdgeAccountConsistency --no-service-autorun --disable-background-mode"
+                : " --disable-sync";
+            string cleanHost = string.IsNullOrEmpty(pHost) ? "127.0.0.1" : pHost.Trim('[', ']');
+            string resolverRule = string.Format("MAP * ~NOTFOUND , EXCLUDE {0}", cleanHost);
             ProcessStartInfo psi = new ProcessStartInfo();
             psi.FileName = exe;
             psi.Arguments = string.Format(
@@ -1134,6 +1239,10 @@ namespace ZeroLeak
                 profileDir, chromeProxy, resolverRule, lang, edgeGuard, url);
             psi.UseShellExecute = false;
             Process.Start(psi);
+            if (!profileBusy)
+            {
+                try { File.WriteAllText(activeProxyPath, chromeProxy, new UTF8Encoding(false)); } catch { }
+            }
             return null;
         }
 
@@ -1198,6 +1307,7 @@ namespace ZeroLeak
             psi.EnvironmentVariables["DO_NOT_TRACK"] = "1";
             psi.EnvironmentVariables["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] = "1";
             psi.EnvironmentVariables["NO_PROXY"] = "localhost,127.0.0.1";
+            psi.EnvironmentVariables["no_proxy"] = "localhost,127.0.0.1";
             psi.EnvironmentVariables["TZ"] = tz;
             psi.EnvironmentVariables["LANG"] = lang;
             Process.Start(psi);

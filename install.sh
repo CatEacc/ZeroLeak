@@ -4,7 +4,7 @@
 
 set -euo pipefail
 
-VERSION="v1.1.3"
+VERSION="v1.1.4"
 RAW_BASE="https://raw.githubusercontent.com/CatEacc/ZeroLeak/main"
 BASE_DIR="${HOME}/ZeroLeak"
 SANDBOX_DIR="${BASE_DIR}/claude-sandbox"
@@ -63,7 +63,7 @@ BANNER
     local c_sky="${ESC}[38;5;117m"
     local c_dim="${ESC}[38;5;245m"
     printf "  %s请选择部署 / 运维方案：%s\n" "$c_white" "$R"
-    printf "  %s[1]%s %s模式 A：轻量 CLI 体检与隔离浏览器 / AI 终端%s %s★ 推荐 · 免 Docker%s\n" "$c_green" "$R" "$c_white" "$R" "$c_cyan" "$R"
+    printf "  %s[1]%s %s模式 A：轻量 CLI 体检与隔离浏览器 / AI 终端%s %s* 推荐 · 免 Docker%s\n" "$c_green" "$R" "$c_white" "$R" "$c_cyan" "$R"
     printf "  %s[2]%s %s模式 B：Docker 轻量纯浏览器%s %s· 双容器物理断网锁 · 端口 3000 · 省内存%s\n" "$c_green" "$R" "$c_white" "$R" "$c_yellow" "$R"
     printf "  %s[3]%s %s模式 C：Docker 全能 Linux 桌面%s %s· Chrome + 官方 Claude Desktop + Claude Code · 建议 16GB+ 内存%s\n" "$c_green" "$R" "$c_white" "$R" "$c_pink" "$R"
     printf "  %s[4]%s %s运行 Docker 断网锁 5 项一键验收%s %s· verify.sh 只读验真%s\n" "$c_green" "$R" "$c_white" "$R" "$c_cyan" "$R"
@@ -77,21 +77,62 @@ BANNER
 sync_docker_files() {
     local target="$1"
     local mode="${2:-browser}"
-    mkdir -p "${target}/proxy-gate" "${target}/chromium-policies" "${target}/assets"
+    local stage="${target}.sync_tmp"
+    rm -rf "$stage"
+    mkdir -p "${stage}/proxy-gate" "${stage}/chromium-policies" "${stage}/assets"
     echo "  正在拉取最新 Docker 断网锁文件到 ${target} ..."
-    for rel in start.sh verify.sh assets/favicon.ico assets/icon.png chromium-policies/managed_policies.json proxy-gate/Dockerfile proxy-gate/entrypoint.sh proxy-gate/vless_to_xray.py; do
-        curl -fsSL --connect-timeout 10 --max-time 60 "${RAW_BASE}/docker/claude-sandbox/${rel}" -o "${target}/${rel}"
+    local files=(
+        "start.sh"
+        "verify.sh"
+        "assets/favicon.ico"
+        "assets/icon.png"
+        "chromium-policies/managed_policies.json"
+        "proxy-gate/Dockerfile"
+        "proxy-gate/entrypoint.sh"
+        "proxy-gate/vless_to_xray.py"
+    )
+    local rel
+    for rel in "${files[@]}"; do
+        if ! curl -fsSL --connect-timeout 10 --max-time 60 "${RAW_BASE}/docker/claude-sandbox/${rel}" -o "${stage}/${rel}.tmp"; then
+            rm -rf "$stage"
+            echo "  [失败] 拉取 ${rel} 失败，已保留原目录未覆盖，请检查网络连接。"
+            return 1
+        fi
+        mv -f "${stage}/${rel}.tmp" "${stage}/${rel}"
+    done
+    if [[ "$mode" == "desktop" ]]; then
+        mkdir -p "${stage}/desktop"
+        if ! curl -fsSL --connect-timeout 10 --max-time 60 "${RAW_BASE}/docker/claude-sandbox/docker-compose.desktop.yml" -o "${stage}/docker-compose.yml.tmp" \
+            || ! curl -fsSL --connect-timeout 10 --max-time 60 "${RAW_BASE}/docker/claude-sandbox/desktop/Dockerfile" -o "${stage}/desktop/Dockerfile.tmp" \
+            || ! curl -fsSL --connect-timeout 10 --max-time 60 "${RAW_BASE}/docker/claude-sandbox/desktop/init-desktop.sh" -o "${stage}/desktop/init-desktop.sh.tmp"; then
+            rm -rf "$stage"
+            echo "  [失败] 拉取模式 C 桌面组件失败，已保留原目录未覆盖，请检查网络连接。"
+            return 1
+        fi
+        mv -f "${stage}/docker-compose.yml.tmp" "${stage}/docker-compose.yml"
+        mv -f "${stage}/desktop/Dockerfile.tmp" "${stage}/desktop/Dockerfile"
+        mv -f "${stage}/desktop/init-desktop.sh.tmp" "${stage}/desktop/init-desktop.sh"
+        chmod +x "${stage}/desktop/init-desktop.sh"
+    else
+        if ! curl -fsSL --connect-timeout 10 --max-time 60 "${RAW_BASE}/docker/claude-sandbox/docker-compose.yml" -o "${stage}/docker-compose.yml.tmp"; then
+            rm -rf "$stage"
+            echo "  [失败] 拉取 docker-compose.yml 失败，已保留原目录未覆盖，请检查网络连接。"
+            return 1
+        fi
+        mv -f "${stage}/docker-compose.yml.tmp" "${stage}/docker-compose.yml"
+    fi
+    chmod +x "${stage}/start.sh" "${stage}/verify.sh" "${stage}/proxy-gate/entrypoint.sh"
+
+    mkdir -p "${target}/proxy-gate" "${target}/chromium-policies" "${target}/assets"
+    for rel in "${files[@]}" "docker-compose.yml"; do
+        mv -f "${stage}/${rel}" "${target}/${rel}"
     done
     if [[ "$mode" == "desktop" ]]; then
         mkdir -p "${target}/desktop" "${target}/workspace"
-        curl -fsSL --connect-timeout 10 --max-time 60 "${RAW_BASE}/docker/claude-sandbox/docker-compose.desktop.yml" -o "${target}/docker-compose.yml"
-        curl -fsSL --connect-timeout 10 --max-time 60 "${RAW_BASE}/docker/claude-sandbox/desktop/Dockerfile" -o "${target}/desktop/Dockerfile"
-        curl -fsSL --connect-timeout 10 --max-time 60 "${RAW_BASE}/docker/claude-sandbox/desktop/init-desktop.sh" -o "${target}/desktop/init-desktop.sh"
-        chmod +x "${target}/desktop/init-desktop.sh"
-    else
-        curl -fsSL --connect-timeout 10 --max-time 60 "${RAW_BASE}/docker/claude-sandbox/docker-compose.yml" -o "${target}/docker-compose.yml"
+        mv -f "${stage}/desktop/Dockerfile" "${target}/desktop/Dockerfile"
+        mv -f "${stage}/desktop/init-desktop.sh" "${target}/desktop/init-desktop.sh"
     fi
-    chmod +x "${target}/start.sh" "${target}/verify.sh" "${target}/proxy-gate/entrypoint.sh"
+    rm -rf "$stage"
     echo "  [完成] 文件已就绪。"
 }
 
@@ -122,8 +163,14 @@ while true; do
     case "$choice" in
         1)
             mkdir -p "$BASE_DIR"
-            curl -fsSL "${RAW_BASE}/scripts/zeroleak.sh" -o "$CLI_SCRIPT"
-            chmod +x "$CLI_SCRIPT"
+            if ! curl -fsSL --connect-timeout 10 --max-time 60 "${RAW_BASE}/scripts/zeroleak.sh" -o "${CLI_SCRIPT}.tmp"; then
+                rm -f "${CLI_SCRIPT}.tmp"
+                echo "  [失败] 下载 zeroleak.sh 失败，请检查网络连接。"
+                read -r -p "  按回车返回菜单..." _
+                continue
+            fi
+            chmod +x "${CLI_SCRIPT}.tmp"
+            mv -f "${CLI_SCRIPT}.tmp" "$CLI_SCRIPT"
             read -r -p "  环境名 [默认 claude_main]: " pname
             pname="${pname:-claude_main}"
             read -r -p "  本地代理 [默认 socks5://127.0.0.1:10808]: " pproxy
@@ -134,35 +181,39 @@ while true; do
             read -r -p "  按回车返回菜单..." _
             ;;
         2)
-            sync_docker_files "$SANDBOX_DIR" browser
-            bash "${SANDBOX_DIR}/start.sh" || true
+            if sync_docker_files "$SANDBOX_DIR" browser; then
+                bash "${SANDBOX_DIR}/start.sh" || true
+            fi
             read -r -p "  按回车返回菜单..." _
             ;;
         3)
-            sync_docker_files "$DESKTOP_DIR" desktop
-            bash "${DESKTOP_DIR}/start.sh" || true
+            if sync_docker_files "$DESKTOP_DIR" desktop; then
+                bash "${DESKTOP_DIR}/start.sh" || true
+            fi
             read -r -p "  按回车返回菜单..." _
             ;;
         4)
             target_dir="$(select_deployed_dir)"
             _sync_mode="browser"
             [[ "$target_dir" == "$DESKTOP_DIR" || -f "${target_dir}/desktop/Dockerfile" ]] && _sync_mode="desktop"
-            [[ -f "${target_dir}/verify.sh" ]] || sync_docker_files "$target_dir" "$_sync_mode"
-            bash "${target_dir}/verify.sh" || true
+            if [[ -f "${target_dir}/verify.sh" ]] || sync_docker_files "$target_dir" "$_sync_mode"; then
+                bash "${target_dir}/verify.sh" || true
+            fi
             read -r -p "  按回车返回菜单..." _
             ;;
         5)
             target_dir="$(select_deployed_dir)"
             _sync_mode="browser"
             [[ "$target_dir" == "$DESKTOP_DIR" || -f "${target_dir}/desktop/Dockerfile" ]] && _sync_mode="desktop"
-            [[ -f "${target_dir}/start.sh" ]] || sync_docker_files "$target_dir" "$_sync_mode"
-            bash "${target_dir}/start.sh" --update || true
+            if [[ -f "${target_dir}/start.sh" ]] || sync_docker_files "$target_dir" "$_sync_mode"; then
+                bash "${target_dir}/start.sh" --update || true
+            fi
             read -r -p "  按回车返回菜单..." _
             ;;
         6)
             target_dir="$(select_deployed_dir)"
             if [[ -f "${target_dir}/docker-compose.yml" ]]; then
-                (cd "$target_dir" && docker compose down) || true
+                (cd "$target_dir" && unset COMPOSE_FILE COMPOSE_PROJECT_NAME VLESS_URI PROXY_HOST PROXY_PORT SANDBOX_UI_PORT SANDBOX_TZ && docker compose down) || true
             else
                 echo "  未检测到已部署的 Docker 沙箱目录 (${target_dir})。"
             fi
@@ -172,9 +223,10 @@ while true; do
             idx=2
             while [[ -d "${BASE_DIR}/claude-sandbox-${idx}" ]]; do idx=$((idx + 1)); done
             new_dir="${BASE_DIR}/claude-sandbox-${idx}"
-            sync_docker_files "$new_dir" browser
-            echo "  已创建独立多开目录：${new_dir}（启动时请选不同端口，例如 $((3000 + idx - 1))）"
-            bash "${new_dir}/start.sh" || true
+            if sync_docker_files "$new_dir" browser; then
+                echo "  已创建独立多开目录：${new_dir}（启动时请选不同端口，例如 $((3000 + idx - 1))）"
+                bash "${new_dir}/start.sh" || true
+            fi
             read -r -p "  按回车返回菜单..." _
             ;;
         8)
@@ -190,7 +242,7 @@ while true; do
                 echo "  [提示] 将清除 ${target_dir} 的 Docker 浏览器登录卷（含 Cookie / __Host-ant_trusted_device / 缓存），本地 workspace 代码目录完全保留。"
                 read -r -p "  确认清空请输 YES 回车（其他键取消）: " confirm
                 if [[ "$confirm" == "YES" ]]; then
-                    if (cd "$target_dir" && unset COMPOSE_PROJECT_NAME VLESS_URI PROXY_HOST PROXY_PORT SANDBOX_UI_PORT SANDBOX_TZ && docker compose down -v); then
+                    if (cd "$target_dir" && unset COMPOSE_FILE COMPOSE_PROJECT_NAME VLESS_URI PROXY_HOST PROXY_PORT SANDBOX_UI_PORT SANDBOX_TZ && docker compose down -v); then
                         echo "  [完成] 浏览器登录卷已彻底清空，下次启动即为全新零留痕环境。"
                     else
                         echo "  [失败] 清空失败，请确认 Docker 正在运行。"

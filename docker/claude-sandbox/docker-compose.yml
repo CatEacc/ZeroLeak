@@ -36,6 +36,17 @@ services:
         condition: service_healthy
         restart: true
     shm_size: "1gb"
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        for f in /defaults/autostart /defaults/autostart_wayland /config/.config/openbox/autostart /config/.config/labwc/autostart; do
+          [ -f "$$f" ] && printf '#!/bin/bash\neval "wrapped-chromium $${CHROME_CLI}"\n' > "$$f"
+        done
+        if [ -d /etc/chromium.d ]; then
+          printf '%s\n' 'set -- --proxy-server=http://127.0.0.1:10809 --host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE 127.0.0.1 , EXCLUDE localhost" --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic "$$@"' > /etc/chromium.d/zeroleak-flags
+        fi
+        exec /init
     environment:
       - PUID=1000
       - PGID=1000
@@ -51,7 +62,8 @@ services:
       - HTTPS_PROXY=http://127.0.0.1:10809
       - ALL_PROXY=socks5h://127.0.0.1:10809
       - NO_PROXY=localhost,127.0.0.1
-      - CHROME_CLI=--proxy-server=http://127.0.0.1:10809 --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic https://cateacc.github.io/check.html
+      - no_proxy=localhost,127.0.0.1
+      - 'CHROME_CLI=--proxy-server=http://127.0.0.1:10809 --host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE 127.0.0.1 , EXCLUDE localhost" --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic https://cateacc.github.io/check.html'
     volumes:
       - zeroleak_browser_profile:/config
       - ./chromium-policies/managed_policies.json:/etc/chromium/policies/managed/managed_policies.json:ro

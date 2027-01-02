@@ -29,9 +29,15 @@ case "$MODE" in
   browser|terminal|check) ;;
   *) echo "[ERR] Invalid --mode: $MODE (expected: browser|terminal|check)"; exit 1 ;;
 esac
-PROXY_RE='^(http|https|socks5|socks5h)://([^/@[:space:]]+@)?[][a-zA-Z0-9.:-]+$'
+if [[ "$URL" != "about:blank" ]]; then
+  if [[ ! "$URL" =~ ^https?://[^\"\'\<\>[:space:]]+$ ]]; then
+    echo "[ERR] Invalid --url: $URL (only about:blank or valid http/https URL without quotes or whitespace allowed)"
+    exit 1
+  fi
+fi
+PROXY_RE='^(http|https|socks5|socks5h)://([^/@[:space:]]+@)?(\[[0-9a-fA-F:]+\]|[a-zA-Z0-9.-]+):[0-9]{1,5}$'
 if [[ ! "$PROXY" =~ $PROXY_RE ]]; then
-  echo "[ERR] Invalid proxy URL: $PROXY"; exit 1
+  echo "[ERR] Invalid proxy URL: $PROXY (expected scheme://host:port)"; exit 1
 fi
 if [[ "$MODE" == "browser" && "$PROXY" == *"@"* ]]; then
   echo "[ERR] Chrome/Chromium --proxy-server does not support user:pass@ proxy auth. Please forward via a local unauthenticated v2rayN/Clash port, or use --mode terminal|check."
@@ -80,25 +86,31 @@ BANNER
 
 echo ""
 print_cateacc_logo
-printf "  %s猫e/acc (CatEacc)%s · ZeroLeak CLI 6-Point AI Sandbox %sv1.1.3%s\n" "${B}${ESC}[38;2;57;208;216m" "$R" "${B}${ESC}[38;2;245;197;66m" "$R"
+printf "  %s猫e/acc (CatEacc)%s · ZeroLeak CLI 6-Point AI Sandbox %sv1.1.4%s\n" "${B}${ESC}[38;2;57;208;216m" "$R" "${B}${ESC}[38;2;245;197;66m" "$R"
 printf "  %s──────────────────────────────────────────────────────────%s\n" "${ESC}[38;2;255;94;168m" "$R"
 printf "  %sProfile:%s %s  |  %sProxy:%s %s\n" "${ESC}[38;2;121;192;255m" "$R" "$NAME" "${ESC}[38;2;121;192;255m" "$R" "$PROXY"
 printf "  %s──────────────────────────────────────────────────────────%s\n" "${ESC}[38;2;255;94;168m" "$R"
 
-# 1. Proxy Port Alive (strip IPv6 brackets cleanly via Python urlsplit)
-read -r P_HOST P_PORT < <(python3 -c '
-import sys, urllib.parse
+# 1. Proxy Port Alive (strip IPv6 brackets cleanly & probe via Python socket for IPv4/IPv6 portability)
+read -r P_HOST P_PORT P_ALIVE < <(python3 -c '
+import socket, sys, urllib.parse
 u = urllib.parse.urlsplit(sys.argv[1])
 h = u.hostname or ""
 p = u.port or 0
 if not h or not (1 <= p <= 65535):
     sys.exit(1)
-print(h, p)
+alive = 0
+try:
+    with socket.create_connection((h, p), timeout=1.5):
+        alive = 1
+except OSError:
+    alive = 0
+print(h, p, alive)
 ' "$PROXY" 2>/dev/null) || {
-  echo "[FAIL] 1. Invalid proxy URL (${PROXY}). Expected scheme://host:port."
+  echo "[FAIL] 1. Invalid proxy URL (${PROXY}). Expected scheme://host:port (1-65535)."
   exit 1
 }
-if ! (echo > "/dev/tcp/${P_HOST}/${P_PORT}") 2>/dev/null; then
+if [[ "$P_ALIVE" != "1" ]]; then
   echo "[FAIL] 1. Proxy port offline (${P_HOST}:${P_PORT}). Launch blocked to prevent IP leak."
   exit 1
 fi
@@ -145,8 +157,9 @@ try:
 except Exception:
     d2 = {}
 res1 = (not d1.get("hosting")) and (not d1.get("proxy"))
-if d2 and ("is_datacenter" in d2 or "is_proxy" in d2 or "is_vpn" in d2):
-    res2 = (not d2.get("is_datacenter")) and (not d2.get("is_proxy")) and (not d2.get("is_vpn"))
+same_ip = (not d2.get("ip")) or (str(d2.get("ip")).strip() == str(d1.get("query", "")).strip())
+if d2 and (not d2.get("error")) and same_ip and ("is_datacenter" in d2 or "is_proxy" in d2 or "is_vpn" in d2):
+    res2 = (not d2.get("is_datacenter")) and (not d2.get("is_proxy")) and (not d2.get("is_vpn")) and (not d2.get("is_tor"))
     res = res1 and res2
     db_note = "ip-api+ipapi.is"
 else:
@@ -193,10 +206,13 @@ if [[ "$MODE" == "terminal" ]]; then
     exit 1
   fi
   echo ""
-  echo "Launching isolated subshell with HTTP(S)_PROXY=${HTTP_PROXY_URL}, ALL_PROXY=${CURL_PROXY}, NODE_USE_ENV_PROXY=1, TZ=${TZ_VAL}..."
+  echo "Launching isolated subshell with HTTP(S)_PROXY=${HTTP_PROXY_URL}, ALL_PROXY=${CURL_PROXY}, NODE_USE_ENV_PROXY=1, DISABLE_TELEMETRY=1, TZ=${TZ_VAL}..."
   exec env HTTP_PROXY="$HTTP_PROXY_URL" HTTPS_PROXY="$HTTP_PROXY_URL" ALL_PROXY="$CURL_PROXY" \
     http_proxy="$HTTP_PROXY_URL" https_proxy="$HTTP_PROXY_URL" all_proxy="$CURL_PROXY" \
-    NODE_USE_ENV_PROXY=1 NO_PROXY="localhost,127.0.0.1" TZ="$TZ_VAL" LANG="${LANG_VAL}.UTF-8" \
+    NODE_USE_ENV_PROXY=1 \
+    DISABLE_TELEMETRY=1 DO_NOT_TRACK=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 \
+    NO_PROXY="localhost,127.0.0.1" no_proxy="localhost,127.0.0.1" \
+    TZ="$TZ_VAL" LANG="${LANG_VAL}.UTF-8" \
     "${SHELL:-/bin/bash}"
 fi
 
@@ -222,8 +238,12 @@ if [[ -z "$CHROME_BIN" ]]; then
 fi
 
 CHROME_PROXY="${PROXY/#socks5h:\/\//socks5://}"
-PROXY_HOST="$(printf '%s' "$CHROME_PROXY" | sed -E 's#^[a-zA-Z0-9+.-]+://([^/@]+@)?(\[[^]]+\]|[^:/]+).*#\2#')"
+PROXY_HOST="$(printf '%s' "$P_HOST" | tr -d '[]')"
 [[ -z "$PROXY_HOST" ]] && PROXY_HOST="127.0.0.1"
+EXTRA_FLAGS=(--disable-sync)
+if [[ "$CHROME_BIN" == *"Edge"* || "$CHROME_BIN" == *"edge"* ]]; then
+  EXTRA_FLAGS+=(--disable-features=msImplicitSignIn,msEdgeAccountConsistency --no-service-autorun --disable-background-mode)
+fi
 TZ="$TZ_VAL" LANGUAGE="${LANG_VAL//-/_}" "$CHROME_BIN" \
   --user-data-dir="$PROFILE_DIR" \
   --proxy-server="$CHROME_PROXY" \
@@ -232,6 +252,7 @@ TZ="$TZ_VAL" LANGUAGE="${LANG_VAL//-/_}" "$CHROME_BIN" \
   --force-webrtc-ip-handling-policy=disable_non_proxied_udp \
   --disable-quic \
   --no-first-run --no-default-browser-check \
+  "${EXTRA_FLAGS[@]}" \
   "$URL" >/dev/null 2>&1 &
 
 echo "Launched isolated browser ($NAME) -> $URL"

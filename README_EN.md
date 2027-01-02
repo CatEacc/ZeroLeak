@@ -37,7 +37,7 @@ Windows users who only need **Mode A (No Docker)** can also download `ZeroLeak.e
 
 | Mode | Best For | Core Protection | Footprint |
 | :--- | :--- | :--- | :--- |
-| **Mode A: Lightweight EXE / CLI (Recommended)** | Daily main & multi-account web browsing without Docker | ~108 KB single binary, native isolated Chromium profiles (avoids desktop host/proxy probing), 6-point pre-flight exit-IP/WebRTC/timezone check | Minimal, no Docker required |
+| **Mode A: Lightweight EXE / CLI (Recommended)** | Daily main & multi-account web browsing without Docker | ~114 KB single binary, native isolated Chromium profiles (avoids desktop host/proxy probing), 6-point pre-flight exit-IP/WebRTC/timezone check | Minimal, no Docker required |
 | **Mode B: Docker Browser (Port 3000)** | High-value Claude Max / zero-tolerance kill-switch web | Dual-container `proxy-gate` (`iptables OUTPUT DROP` kill-switch, IPv6 disabled, Docker DNS `127.0.0.11:53` blocked) + isolated Chromium with enterprise policies (`WebRtcIPHandling`, `QuicAllowed: false`, `BuiltInDnsClientEnabled: false`) | ~1 GB image, < 1 GB RAM |
 | **Mode C: Docker Full Desktop (Port 3001)** | Isolated `Claude Code CLI` + Linux browser workspace | Same `proxy-gate` kernel kill-switch + XFCE Linux desktop + official Chrome + `Claude Code` (optional desktop app included; prefer web/CLI for high-value accounts) | ~5-6 GB image, 16 GB+ RAM recommended |
 
@@ -47,7 +47,7 @@ Windows users who only need **Mode A (No Docker)** can also download `ZeroLeak.e
 - **Multi-Instance Isolation**: Each sandbox directory generates its own `COMPOSE_PROJECT_NAME` and dedicated profile volume (`zeroleak_browser_profile` / `zeroleak_desktop_profile`), allowing multiple accounts or Mode B + Mode C to run side-by-side without cookie collisions.
 - **One-Click Profile Volume Reset**: Built-in menu option (`[9]` on Windows, `[8]` on macOS/Linux) clears the browser profile volume (including `__Host-ant_trusted_device` and cached state) while preserving your host `./workspace` code directory.
 - **Isolated AI CLI Terminal with Official Opt-Out Flags**: Mode A's CLI launcher and Mode C's desktop container automatically inject `NODE_USE_ENV_PROXY=1` along with official telemetry opt-out flags (`DISABLE_TELEMETRY=1`, `DO_NOT_TRACK=1`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`). Note: with `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` set, Claude Code will not auto-update silently—run your update command manually when upgrading.
-- **5-Point Read-Only Verification (`verify.bat` / `verify.sh`)**: Tests container health, direct `1.1.1.1` kill-switch drop, Docker DNS `127.0.0.11:53` timeout, overseas exit IP/country, and domestic probe consistency.
+- **5-Point Read-Only Verification (`verify.bat` / `verify.sh`)**: Tests container health, direct `1.1.1.1` kill-switch drop, Docker DNS `127.0.0.11:53` block, overseas exit IP/country, and domestic probe consistency.
 
 ## Related Projects
 

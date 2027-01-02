@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 set "BAT_FILE=%~f0"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$c=[System.IO.File]::ReadAllText($env:BAT_FILE,[System.Text.Encoding]::UTF8); $i=$c.LastIndexOf('#__PS_START__'); Invoke-Expression $c.Substring($i)"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$c=[System.IO.File]::ReadAllText($env:BAT_FILE,[System.Text.Encoding]::UTF8); $i=$c.LastIndexOf('#__PS_START__'); if($i -lt 0){exit 1}; Invoke-Expression $c.Substring($i)"
 exit /b %errorlevel%
 #__PS_START__
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -9,6 +9,10 @@ $Host.UI.RawUI.WindowTitle = "Claude 双容器零泄露隔离沙箱 - 一键启�
 
 $workDir = Split-Path -Parent $env:BAT_FILE
 Set-Location -LiteralPath $workDir
+
+foreach ($vName in @("COMPOSE_FILE", "COMPOSE_PROJECT_NAME", "VLESS_URI", "PROXY_HOST", "PROXY_PORT", "SANDBOX_UI_PORT", "SANDBOX_TZ")) {
+    Remove-Item "Env:$vName" -ErrorAction SilentlyContinue
+}
 
 # Ensure docker CLI is reachable even if PATH has not refreshed after install
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
@@ -60,7 +64,7 @@ function Show-CatEaccBanner {
     }
     $hr = "  $e[38;2;255;94;168m──────────────────────────────────────────────────────────$rs"
     Write-Host ""
-    Write-Host "  $e[1;38;2;57;208;216m猫e/acc (CatEacc)$rs $e[38;2;220;228;238m- ZeroLeak Docker 双容器物理断网锁一键启动$rs $e[1;38;2;245;197;66mv1.1.0$rs"
+    Write-Host "  $e[1;38;2;57;208;216m猫e/acc (CatEacc)$rs $e[38;2;220;228;238m- ZeroLeak Docker 双容器物理断网锁一键启动$rs $e[1;38;2;245;197;66mv1.1.4$rs"
     Write-Host $hr
     Write-Host "  $e[38;2;121;192;255mGitHub:  $rs$e[38;2;88;166;255mhttps://github.com/CatEacc/ZeroLeak$rs"
     Write-Host "  $e[38;2;121;192;255mChannel: $rs$e[38;2;88;166;255mhttps://t.me/CatCryptoMaster$rs"
@@ -189,11 +193,54 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 $envPath = Join-Path $workDir ".env"
-$isDesktop = Test-Path (Join-Path $workDir "desktop\Dockerfile")
-$defaultPort = if ($isDesktop) { "3001" } else { "3000" }
-if ($isDesktop) {
-    New-Item -ItemType Directory -Force -Path (Join-Path $workDir "workspace") | Out-Null
+$hasBaseCompose = Test-Path (Join-Path $workDir "docker-compose.yml")
+$hasDesktopCompose = Test-Path (Join-Path $workDir "docker-compose.desktop.yml")
+$bothCompose = $hasBaseCompose -and $hasDesktopCompose
+$existingLines = @()
+$existingComposeFile = ""
+if (Test-Path $envPath) {
+    $existingLines = @(Get-Content -LiteralPath $envPath -Encoding UTF8)
+    $cfLine = $existingLines | Where-Object { $_ -match '^COMPOSE_FILE=' } | Select-Object -First 1
+    if ($cfLine) {
+        $existingComposeFile = ($cfLine -replace '^COMPOSE_FILE=', '').Trim().Trim("'").Trim('"')
+    }
 }
+
+function Select-SandboxTier([string]$DefaultChoice = "1") {
+    Write-Host "请选择要启动的隔离沙箱形态：" -ForegroundColor White
+    Write-Host "  [1] 模式 B：轻量纯浏览器 (默认推荐，端口 3000)"
+    Write-Host "  [2] 模式 C：全能 Linux 桌面 (端口 3001，建议 16GB+ 内存)"
+    $sel = $DefaultChoice
+    if ([Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
+        $inVal = Read-Host "请输入编号 (直接回车默认 $DefaultChoice)"
+        if (-not [string]::IsNullOrWhiteSpace($inVal)) { $sel = $inVal.Trim() }
+    }
+    Write-Host ""
+    return ($sel -eq "2")
+}
+
+$isDesktop = $false
+$composeFileVal = "docker-compose.yml"
+$tierPrompted = $false
+
+if ($bothCompose) {
+    if ($existingComposeFile -eq "docker-compose.desktop.yml") {
+        $isDesktop = $true
+        $composeFileVal = "docker-compose.desktop.yml"
+    } elseif ($existingComposeFile -eq "docker-compose.yml") {
+        $isDesktop = $false
+        $composeFileVal = "docker-compose.yml"
+    } else {
+        $isDesktop = Select-SandboxTier "1"
+        $composeFileVal = if ($isDesktop) { "docker-compose.desktop.yml" } else { "docker-compose.yml" }
+        $tierPrompted = $true
+    }
+} else {
+    $isDesktop = Test-Path (Join-Path $workDir "desktop\Dockerfile")
+    $composeFileVal = if ($hasBaseCompose) { "docker-compose.yml" } else { "docker-compose.desktop.yml" }
+}
+
+$defaultPort = if ($isDesktop) { "3001" } else { "3000" }
 $reuseEnv = $false
 $updateBrowser = $false
 $uiPort = $defaultPort
@@ -209,17 +256,20 @@ if ($imgCreatedRaw) {
 }
 
 if (Test-Path $envPath) {
-    $existingLines = Get-Content -LiteralPath $envPath -Encoding UTF8
     $existingPortLine = $existingLines | Where-Object { $_ -match '^SANDBOX_UI_PORT=' } | Select-Object -First 1
     if ($existingPortLine) {
-        $parsedPort = ($existingPortLine -replace '^SANDBOX_UI_PORT=', '').Trim()
+        $parsedPort = ($existingPortLine -replace '^SANDBOX_UI_PORT=', '').Trim().Trim("'").Trim('"')
         if ($parsedPort -match '^\d+$') { $uiPort = $parsedPort }
     }
-    Write-Host "检测到本目录已有 .env 配置（本地入口端口: $uiPort）。" -ForegroundColor Green
+    $tierLabel = if ($isDesktop) { "模式 C 全能桌面" } else { "模式 B 轻量浏览器" }
+    Write-Host "检测到本目录已有 .env 配置（$tierLabel | 本地入口端口: $uiPort）。" -ForegroundColor Green
     if ($imgAgeDays -ge 30) {
         Write-Host "[提醒] 浏览器内核镜像已 $imgAgeDays 天未更新，建议输入 u 回车更新最新内核。" -ForegroundColor Yellow
     }
-    $reuseChoice = (Read-Host "直接回车秒开，输入 r 重新配置，输入 u 更新浏览器内核并启动").Trim().ToLower()
+    $reuseChoice = ""
+    if ([Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
+        $reuseChoice = (Read-Host "直接回车秒开，输入 r 重新配置，输入 u 更新浏览器内核并启动").Trim().ToLower()
+    }
     if ($reuseChoice -eq 'u') {
         $reuseEnv = $true
         $updateBrowser = $true
@@ -227,9 +277,21 @@ if (Test-Path $envPath) {
         $reuseEnv = $true
     }
     Write-Host ""
+    if ($reuseEnv -and -not $existingComposeFile) {
+        $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+        $updatedEnv = (@("COMPOSE_FILE=$composeFileVal") + ($existingLines | Where-Object { $_ -notmatch '^COMPOSE_FILE=' })) -join "`n"
+        [System.IO.File]::WriteAllText($envPath, $updatedEnv.TrimEnd() + "`n", $utf8NoBom)
+    }
 }
 
 if (-not $reuseEnv) {
+    if ($bothCompose -and -not $tierPrompted) {
+        $defTier = if ($isDesktop) { "2" } else { "1" }
+        $isDesktop = Select-SandboxTier $defTier
+        $composeFileVal = if ($isDesktop) { "docker-compose.desktop.yml" } else { "docker-compose.yml" }
+        $defaultPort = if ($isDesktop) { "3001" } else { "3000" }
+    }
+
     Write-Host "请选择沙箱联网模式：" -ForegroundColor White
     Write-Host "  [1] 粘贴一条 vless:// 节点链接（强烈推荐！内置 Xray 100% 纯全局走海外，彻底脱离本机分流）"
     Write-Host "  [2] 连接本机代理软件端口（如 v2rayN 10808 / Clash 7890）"
@@ -269,6 +331,7 @@ if (-not $reuseEnv) {
 
     $safeUri = $vUri.Replace("'", "")
     $envContent = @(
+        "COMPOSE_FILE=$composeFileVal"
         "COMPOSE_PROJECT_NAME=$projName"
         "VLESS_URI='$safeUri'"
         "PROXY_HOST=host.docker.internal"
@@ -280,24 +343,24 @@ if (-not $reuseEnv) {
     [System.IO.File]::WriteAllText($envPath, $envContent + "`n", $utf8NoBom)
 }
 
-$composeArgs = @()
-if ($isDesktop -and (Test-Path (Join-Path $workDir "docker-compose.desktop.yml"))) {
-    $composeArgs = @("-f", "docker-compose.desktop.yml")
+if ($isDesktop) {
+    New-Item -ItemType Directory -Force -Path (Join-Path $workDir "workspace") | Out-Null
 }
-foreach ($vName in @("COMPOSE_PROJECT_NAME", "VLESS_URI", "PROXY_HOST", "PROXY_PORT", "SANDBOX_UI_PORT", "SANDBOX_TZ")) {
+
+foreach ($vName in @("COMPOSE_FILE", "COMPOSE_PROJECT_NAME", "VLESS_URI", "PROXY_HOST", "PROXY_PORT", "SANDBOX_UI_PORT", "SANDBOX_TZ")) {
     Remove-Item "Env:$vName" -ErrorAction SilentlyContinue
 }
 
 if ($updateBrowser) {
     if ($isDesktop) {
         Write-Host "[0/2] 正在拉取最新底座并重建全能桌面镜像 (claude-box)..." -ForegroundColor Cyan
-        docker compose @composeArgs build --pull claude-box
+        docker compose build --pull claude-box
         if ($LASTEXITCODE -ne 0) {
             Write-Host "[提示] 重建失败（可能未配置 Docker 代理），继续使用本地镜像启动..." -ForegroundColor Yellow
         }
     } else {
         Write-Host "[0/2] 正在拉取最新浏览器内核镜像 (claude-box)..." -ForegroundColor Cyan
-        docker compose @composeArgs pull claude-box
+        docker compose pull claude-box
         if ($LASTEXITCODE -ne 0) {
             Write-Host "[提示] 镜像拉取失败（可能未配置 Docker 代理），继续使用本地镜像启动..." -ForegroundColor Yellow
         }
@@ -309,11 +372,11 @@ if ($isDesktop) {
     Write-Host "[提示] 模式 C（全能桌面）首次构建约需 5~7 分钟（镜像约 5~6 GB，建议 16 GB+ 内存），后续启动秒开。" -ForegroundColor Yellow
 }
 Write-Host "[1/2] 正在构建并启动双容器零泄露沙箱..." -ForegroundColor Cyan
-docker compose @composeArgs up -d --build --force-recreate
+docker compose up -d --build --force-recreate
 if ($LASTEXITCODE -ne 0) {
     Write-Host ""
     Write-Host "[启动失败] 最近 20 行守门员容器日志：" -ForegroundColor Red
-    docker compose @composeArgs logs --tail 20 proxy-gate 2>$null
+    docker compose logs --tail 20 proxy-gate 2>$null
     Write-Host ""
     Write-Host "请检查上方报错信息，或确认 Docker Desktop 处于运行状态。" -ForegroundColor Yellow
     Read-Host "按回车键退出"

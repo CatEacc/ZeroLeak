@@ -3,6 +3,8 @@ set -u
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$SCRIPT_DIR" || exit 1
 
+unset COMPOSE_FILE COMPOSE_PROJECT_NAME VLESS_URI PROXY_HOST PROXY_PORT SANDBOX_UI_PORT SANDBOX_TZ
+
 ESC="$(printf '\033')"
 R="${ESC}[0m"
 B="${ESC}[1m"
@@ -43,7 +45,7 @@ BANNER
 
 echo ""
 print_cateacc_logo
-printf "  %s猫e/acc (CatEacc)%s · ZeroLeak Docker 双容器物理断网锁一键验收 %sv1.1.3%s\n" "${B}${ESC}[38;2;57;208;216m" "$R" "${B}${ESC}[38;2;245;197;66m" "$R"
+printf "  %s猫e/acc (CatEacc)%s · ZeroLeak Docker 双容器物理断网锁一键验收 %sv1.1.4%s\n" "${B}${ESC}[38;2;57;208;216m" "$R" "${B}${ESC}[38;2;245;197;66m" "$R"
 printf "  %s──────────────────────────────────────────────────────────%s\n" "${ESC}[38;2;255;94;168m" "$R"
 printf "  %sGitHub:%s  %shttps://github.com/CatEacc/ZeroLeak%s\n" "${ESC}[38;2;121;192;255m" "$R" "${ESC}[38;2;88;166;255m" "$R"
 printf "  %sChannel:%s %shttps://t.me/CatCryptoMaster%s\n" "${ESC}[38;2;121;192;255m" "$R" "${ESC}[38;2;88;166;255m" "$R"
@@ -75,7 +77,7 @@ echo ""
 echo "[3/5] 测试内置 DNS 断网锁（直查 127.0.0.11:53，必须被掐死）..."
 DNS_OUT=$(docker compose exec -T proxy-gate dig +time=2 +tries=1 @127.0.0.11 example.com +short 2>&1)
 DNS_CODE=$?
-if [[ "$DNS_CODE" -eq 9 ]] || [[ "$DNS_CODE" -ne 0 && "$DNS_OUT" =~ (timed\ out|no\ servers\ could\ be\ reached) ]]; then
+if [[ "$DNS_CODE" -eq 9 ]] || [[ "$DNS_CODE" -ne 0 && "$DNS_OUT" =~ (timed\ out|no\ servers\ could\ be\ reached|connection\ refused|communications\ error|unreachable|not\ permitted) ]]; then
     echo "  [通过] Docker 内置 DNS 已被 iptables 物理拦截 (0 域名泄露)"
 elif [[ "$DNS_CODE" -eq 0 && -n "$DNS_OUT" ]]; then
     echo "  [失败] 检测到内置 DNS 泄露响应: ${DNS_OUT}"

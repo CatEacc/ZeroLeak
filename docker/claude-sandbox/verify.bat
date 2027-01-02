@@ -1,12 +1,16 @@
 @echo off
 chcp 65001 >nul
 set "BAT_FILE=%~f0"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$c=[System.IO.File]::ReadAllText($env:BAT_FILE,[System.Text.Encoding]::UTF8); $i=$c.LastIndexOf('#__PS_START__'); Invoke-Expression $c.Substring($i)"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$c=[System.IO.File]::ReadAllText($env:BAT_FILE,[System.Text.Encoding]::UTF8); $i=$c.LastIndexOf('#__PS_START__'); if($i -lt 0){exit 1}; Invoke-Expression $c.Substring($i)"
 exit /b %errorlevel%
 #__PS_START__
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $Host.UI.RawUI.WindowTitle = "Windows PowerShell"
 try { $Host.UI.RawUI.BackgroundColor = "Black"; Clear-Host } catch {}
+
+foreach ($vName in @("COMPOSE_FILE", "COMPOSE_PROJECT_NAME", "VLESS_URI", "PROXY_HOST", "PROXY_PORT", "SANDBOX_UI_PORT", "SANDBOX_TZ")) {
+    Remove-Item "Env:$vName" -ErrorAction SilentlyContinue
+}
 
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
     foreach ($dir in @("D:\Docker\Program\resources\bin", "C:\Program Files\Docker\Docker\resources\bin")) {
@@ -50,7 +54,7 @@ function Show-CatEaccBanner {
     }
     $hr = "  $e[38;2;255;94;168m──────────────────────────────────────────────────────────$rs"
     Write-Host ""
-    Write-Host "  $e[1;38;2;57;208;216m猫e/acc (CatEacc)$rs $e[38;2;220;228;238m- ZeroLeak Docker 双容器物理断网锁一键验收$rs $e[1;38;2;245;197;66mv1.1.0$rs"
+    Write-Host "  $e[1;38;2;57;208;216m猫e/acc (CatEacc)$rs $e[38;2;220;228;238m- ZeroLeak Docker 双容器物理断网锁一键验收$rs $e[1;38;2;245;197;66mv1.1.4$rs"
     Write-Host $hr
     Write-Host "  $e[38;2;121;192;255mGitHub:  $rs$e[38;2;88;166;255mhttps://github.com/CatEacc/ZeroLeak$rs"
     Write-Host "  $e[38;2;121;192;255mChannel: $rs$e[38;2;88;166;255mhttps://t.me/CatCryptoMaster$rs"
@@ -86,7 +90,7 @@ Write-Host ""
 Write-Host "  [3/5] 测试内置 DNS 断网锁（直查 127.0.0.11:53，必须被掐死）" -ForegroundColor Yellow
 $dnsOut = (docker compose exec -T proxy-gate dig +time=2 +tries=1 "@127.0.0.11" example.com +short 2>&1) -join "`n"
 $dnsCode = $LASTEXITCODE
-if ($dnsCode -eq 9 -or ($dnsCode -ne 0 -and $dnsOut -match 'timed out|no servers could be reached')) {
+if ($dnsCode -eq 9 -or ($dnsCode -ne 0 -and $dnsOut -match 'timed out|no servers could be reached|connection refused|communications error|unreachable|not permitted')) {
     Write-Host "  [通过] Docker 内置 DNS 已被 iptables 物理拦截 (0 域名泄露)" -ForegroundColor Green
 } elseif ($dnsCode -eq 0 -and -not [string]::IsNullOrWhiteSpace($dnsOut)) {
     Write-Host "  [失败] 检测到内置 DNS 泄露响应: $dnsOut" -ForegroundColor Red
