@@ -191,9 +191,11 @@ $profileDir = Join-Path $env:LOCALAPPDATA "ZeroLeak\profiles\$Name"
 New-Item -ItemType Directory -Force -Path $profileDir | Out-Null
 
 $chromeProxy = if ($Proxy -match '^socks5h://') { $Proxy -replace '^socks5h://', 'socks5://' } else { $Proxy }
+$proxyHost = try { ([Uri]$chromeProxy).Host } catch { "127.0.0.1" }
+if (-not $proxyHost) { $proxyHost = "127.0.0.1" }
 $psi = New-Object System.Diagnostics.ProcessStartInfo
 $psi.FileName = $exe
-$psi.Arguments = "--user-data-dir=`"$profileDir`" --proxy-server=`"$chromeProxy`" --lang=$lang --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic --no-first-run --no-default-browser-check `"$Url`""
+$psi.Arguments = "--user-data-dir=`"$profileDir`" --proxy-server=`"$chromeProxy`" --host-resolver-rules=`"MAP * ~NOTFOUND , EXCLUDE $proxyHost`" --lang=$lang --force-webrtc-ip-handling-policy=disable_non_proxied_udp --disable-quic --no-first-run --no-default-browser-check `"$Url`""
 $psi.UseShellExecute = $false
 $psi.EnvironmentVariables["TZ"] = $tz
 [System.Diagnostics.Process]::Start($psi) | Out-Null

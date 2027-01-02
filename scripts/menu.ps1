@@ -221,9 +221,24 @@ while ($true) {
                 Start-Sleep -Milliseconds 500
             }
             Write-Host "  正在下载最新 ZeroLeak.exe 到桌面..." -ForegroundColor Cyan
-            Invoke-WebRequest -Uri "https://github.com/CatEacc/ZeroLeak/releases/latest/download/ZeroLeak.exe" -OutFile $ExeDesktop -UseBasicParsing
-            Write-Host "  [完成] 已保存到 $ExeDesktop，正在启动..." -ForegroundColor Green
-            Start-Process -FilePath $ExeDesktop
+            $tmpExe = "$ExeDesktop.tmp"
+            try {
+                Invoke-WebRequest -Uri "https://github.com/CatEacc/ZeroLeak/releases/latest/download/ZeroLeak.exe" -OutFile $tmpExe -TimeoutSec 60 -UseBasicParsing
+                $sums = (Invoke-WebRequest -Uri "https://github.com/CatEacc/ZeroLeak/releases/latest/download/SHA256SUMS.txt" -TimeoutSec 30 -UseBasicParsing).Content
+                $expectedHash = ""
+                foreach ($line in ($sums -split "`r?`n")) {
+                    if ($line -match '^\s*([0-9a-fA-F]{64})\s+\*?ZeroLeak\.exe\s*$') { $expectedHash = $Matches[1].ToLowerInvariant(); break }
+                }
+                if (-not $expectedHash) { throw "无法在 SHA256SUMS.txt 中解析 ZeroLeak.exe 校验值" }
+                $actualHash = (Get-FileHash -Path $tmpExe -Algorithm SHA256).Hash.ToLowerInvariant()
+                if ($actualHash -ne $expectedHash) { throw "SHA256 校验失败 (期望 $expectedHash，实际 $actualHash)" }
+                Move-Item -Path $tmpExe -Destination $ExeDesktop -Force
+                Write-Host "  [完成] SHA256 校验通过，已保存到 $ExeDesktop，正在启动..." -ForegroundColor Green
+                Start-Process -FilePath $ExeDesktop
+            } catch {
+                if (Test-Path $tmpExe) { Remove-Item -Force $tmpExe -ErrorAction SilentlyContinue }
+                Write-Host "  [失败] 下载或校验 ZeroLeak.exe 出错: $($_.Exception.Message)" -ForegroundColor Red
+            }
             Read-Host "  按回车返回菜单"
         }
         "2" {

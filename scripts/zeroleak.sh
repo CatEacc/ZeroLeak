@@ -222,9 +222,12 @@ if [[ -z "$CHROME_BIN" ]]; then
 fi
 
 CHROME_PROXY="${PROXY/#socks5h:\/\//socks5://}"
+PROXY_HOST="$(printf '%s' "$CHROME_PROXY" | sed -E 's#^[a-zA-Z0-9+.-]+://([^/@]+@)?(\[[^]]+\]|[^:/]+).*#\2#')"
+[[ -z "$PROXY_HOST" ]] && PROXY_HOST="127.0.0.1"
 TZ="$TZ_VAL" LANGUAGE="${LANG_VAL//-/_}" "$CHROME_BIN" \
   --user-data-dir="$PROFILE_DIR" \
   --proxy-server="$CHROME_PROXY" \
+  --host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE ${PROXY_HOST}" \
   --lang="$LANG_VAL" \
   --force-webrtc-ip-handling-policy=disable_non_proxied_udp \
   --disable-quic \
